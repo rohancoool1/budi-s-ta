@@ -14,33 +14,29 @@ class CapsterDetailController extends Controller
 {
     public function __invoke(Request $request, Barber $barber): View
     {
-        $validated = $request->validate([
-            'date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before:9999-01-01'],
+        $filters = $request->validate([
             'period' => ['nullable', Rule::in(['day', 'month', 'year'])],
+            'date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:9998-12-31'],
         ]);
-        $filters = [
-            'date' => $validated['date'] ?? '',
-            'period' => $validated['period'] ?? 'day',
-        ];
-        $period = $filters['period'];
+        $period = $filters['period'] ?? 'day';
+        $filters = ['date' => $filters['date'] ?? '', 'period' => $period];
         $selectedDate = $filters['date'] !== ''
-            ? Carbon::createFromFormat('!Y-m-d', $filters['date'], config('app.timezone'))
-            : null;
+            ? Carbon::createFromFormat('!Y-m-d', $filters['date'], config('app.timezone')) : null;
         $start = $selectedDate ? match ($period) {
             'month' => $selectedDate->copy()->startOfMonth(),
             'year' => $selectedDate->copy()->startOfYear(),
-            default => $selectedDate->copy()->startOfDay(),
+            default => $selectedDate->copy(),
         } : null;
         $end = $start ? match ($period) {
             'month' => $start->copy()->addMonth(),
             'year' => $start->copy()->addYear(),
             default => $start->copy()->addDay(),
         } : null;
-        $periodLabel = $start ? match ($period) {
+        $periodLabel = ! $start ? 'Semua waktu' : match ($period) {
             'month' => $start->translatedFormat('F Y'),
             'year' => 'Tahun '.$start->format('Y'),
             default => 'Tanggal '.$start->format('d/m/Y'),
-        } : 'Semua waktu';
+        };
         // Booking and walk-in services share order_items; count each service only once.
         $services = OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')

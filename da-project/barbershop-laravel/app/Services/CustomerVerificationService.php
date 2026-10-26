@@ -16,7 +16,7 @@ class CustomerVerificationService
 {
     public function __construct(private readonly CustomerOtpSender $sender) {}
 
-    /** Send each unverified channel independently, retaining useful errors. */
+    /** Send each missing contact challenge, retaining delivery errors. */
     public function sendMissing(Customer $customer): array
     {
         $errors = [];
@@ -172,7 +172,7 @@ class CustomerVerificationService
         Log::warning('Customer OTP delivery failed.', [
             'customer_id' => $customer->id, 'channel' => $channel, 'exception_type' => $exception::class,
         ]);
-        $label = $channel === 'email' ? 'email' : 'WhatsApp';
+        $label = $channel === 'phone' ? 'WhatsApp' : 'email';
         throw ValidationException::withMessages([
             $channel.'_code' => "Kode {$label} belum dapat dikirim. Akun tetap tersimpan. Coba kirim ulang atau hubungi admin.",
         ]);

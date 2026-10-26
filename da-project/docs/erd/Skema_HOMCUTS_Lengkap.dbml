@@ -1,0 +1,324 @@
+// Skema hasil migrasi bersih, 24 tabel, tanpa data pelanggan.
+// Field timestamps dan tipe direkam dari SQLite; sumber otoritatif tetap migration PHP.
+Table barbers {
+  id integer [pk, not null]
+  slug varchar [not null, unique]
+  initials varchar [not null]
+  name varchar [not null]
+  role varchar [not null]
+  color varchar [not null]
+  bio text
+  sort_order integer [not null]
+  is_active tinyint [not null]
+  created_at datetime
+  updated_at datetime
+  image_path varchar
+  image_position varchar [not null]
+  image_size varchar [not null]
+  work_start_time time [not null]
+  work_end_time time [not null]
+}
+
+Table bookings {
+  id integer [pk, not null]
+  booking_type varchar [not null]
+  artist_id varchar
+  service_id varchar [not null]
+  appointment_date date [not null]
+  appointment_time time [not null]
+  name varchar [not null]
+  phone varchar [not null]
+  created_at datetime
+  updated_at datetime
+  status varchar [not null]
+  notes text
+  barber_id integer
+  service_catalog_id integer
+  starts_at datetime
+  ends_at datetime
+  duration_minutes integer
+  hold_expires_at datetime
+  schedule_changed_at datetime
+  customer_id integer
+}
+
+Table cache {
+  key varchar [pk, not null]
+  value text [not null]
+  expiration integer [not null]
+}
+
+Table cache_locks {
+  key varchar [pk, not null]
+  owner varchar [not null]
+  expiration integer [not null]
+}
+
+Table contact_messages {
+  id integer [pk, not null]
+  name varchar [not null]
+  email varchar [not null]
+  phone varchar
+  subject varchar [not null]
+  message text [not null]
+  created_at datetime
+  updated_at datetime
+  status varchar [not null]
+  notes text
+}
+
+Table customer_verification_codes {
+  id integer [pk, not null]
+  customer_id integer [not null]
+  channel varchar [not null]
+  destination varchar [not null]
+  generation varchar [not null]
+  code_hash varchar [not null]
+  attempts integer [not null]
+  issued_at datetime [not null]
+  expires_at datetime [not null]
+  sent_at datetime
+  consumed_at datetime
+  created_at datetime
+  updated_at datetime
+  indexes {
+    (customer_id, channel) [unique]
+  }
+}
+
+Table customers {
+  id integer [pk, not null]
+  name varchar [not null]
+  email varchar [not null, unique]
+  phone varchar [not null]
+  password varchar [not null]
+  remember_token varchar
+  created_at datetime
+  updated_at datetime
+  email_verified_at datetime
+  phone_verified_at datetime
+}
+
+Table daily_queue_sequences {
+  queue_date date [pk, not null]
+  last_number integer [not null]
+  created_at datetime
+  updated_at datetime
+}
+
+Table failed_jobs {
+  id integer [pk, not null]
+  uuid varchar [not null, unique]
+  connection varchar [not null]
+  queue varchar [not null]
+  payload text [not null]
+  exception text [not null]
+  failed_at datetime [not null]
+}
+
+Table gallery_entries {
+  id integer [pk, not null]
+  barber_id integer
+  style varchar [not null]
+  client varchar [not null]
+  quote text [not null]
+  image_path varchar [not null]
+  position varchar [not null]
+  sort_order integer [not null]
+  is_published tinyint [not null]
+  created_at datetime
+  updated_at datetime
+  image_size varchar [not null]
+}
+
+Table job_batches {
+  id varchar [pk, not null]
+  name varchar [not null]
+  total_jobs integer [not null]
+  pending_jobs integer [not null]
+  failed_jobs integer [not null]
+  failed_job_ids text [not null]
+  options text
+  cancelled_at integer
+  created_at integer [not null]
+  finished_at integer
+}
+
+Table jobs {
+  id integer [pk, not null]
+  queue varchar [not null]
+  payload text [not null]
+  attempts integer [not null]
+  reserved_at integer
+  available_at integer [not null]
+  created_at integer [not null]
+}
+
+Table migrations {
+  id integer [pk, not null]
+  migration varchar [not null]
+  batch integer [not null]
+}
+
+Table notifications {
+  id varchar [pk, not null]
+  type varchar [not null]
+  notifiable_type varchar [not null]
+  notifiable_id integer [not null]
+  data text [not null]
+  read_at datetime
+  created_at datetime
+  updated_at datetime
+}
+
+Table order_items {
+  id integer [pk, not null]
+  order_id integer [not null]
+  product_id integer
+  product_name varchar [not null]
+  unit_price integer [not null]
+  quantity integer [not null]
+  line_total integer [not null]
+  created_at datetime
+  updated_at datetime
+  item_type varchar [not null]
+  service_id integer
+  barber_id integer
+}
+
+Table orders {
+  id integer [pk, not null]
+  customer_name varchar [not null]
+  phone varchar
+  email varchar
+  address text
+  payment_method varchar [not null]
+  total integer [not null]
+  created_at datetime
+  updated_at datetime
+  status varchar [not null]
+  notes text
+  channel varchar [not null]
+  transaction_type varchar [not null]
+  booking_id integer [unique]
+  cashier_id integer
+  subtotal integer [not null]
+  discount integer [not null]
+  payment_status varchar [not null]
+  paid_at datetime
+  stock_released_at datetime
+  queue_date date
+  queue_number integer [unique]
+  service_starts_at datetime
+  service_ends_at datetime
+  customer_id integer
+}
+
+Table password_reset_tokens {
+  email varchar [pk, not null]
+  token varchar [not null]
+  created_at datetime
+}
+
+Table payments {
+  id integer [pk, not null]
+  order_id integer [not null]
+  reference varchar [not null, unique]
+  method varchar [not null]
+  provider varchar [not null]
+  provider_reference varchar
+  amount integer [not null]
+  status varchar [not null]
+  qr_payload text
+  qr_url text
+  expires_at datetime
+  paid_at datetime
+  confirmed_by integer
+  metadata text
+  created_at datetime
+  updated_at datetime
+}
+
+Table products {
+  id integer [pk, not null]
+  slug varchar [not null, unique]
+  name varchar [not null]
+  category varchar [not null]
+  price integer [not null]
+  size varchar [not null]
+  color varchar [not null]
+  badge varchar
+  description text
+  stock integer [not null]
+  sort_order integer [not null]
+  is_active tinyint [not null]
+  created_at datetime
+  updated_at datetime
+  image_path varchar
+  image_position varchar [not null]
+  image_size varchar [not null]
+}
+
+Table queue_sequences {
+  name varchar [pk, not null]
+  last_number integer [not null]
+  created_at datetime
+  updated_at datetime
+}
+
+Table services {
+  id integer [pk, not null]
+  slug varchar [not null, unique]
+  name varchar [not null, unique]
+  duration_minutes integer [not null]
+  price integer [not null]
+  description text
+  sort_order integer [not null]
+  is_active tinyint [not null]
+  created_at datetime
+  updated_at datetime
+}
+
+Table sessions {
+  id varchar [pk, not null]
+  user_id integer
+  ip_address varchar
+  user_agent text
+  payload text [not null]
+  last_activity integer [not null]
+}
+
+Table site_settings {
+  id integer [pk, not null]
+  key varchar [not null, unique]
+  value text
+  group varchar [not null]
+  created_at datetime
+  updated_at datetime
+}
+
+Table users {
+  id integer [pk, not null]
+  name varchar [not null]
+  email varchar [not null, unique]
+  email_verified_at datetime
+  password varchar [not null]
+  remember_token varchar
+  created_at datetime
+  updated_at datetime
+  is_admin tinyint [not null]
+}
+
+Ref: bookings.customer_id > customers.id
+Ref: bookings.barber_id > barbers.id
+Ref: bookings.service_catalog_id > services.id
+Ref: customer_verification_codes.customer_id > customers.id
+Ref: gallery_entries.barber_id > barbers.id
+Ref: order_items.barber_id > barbers.id
+Ref: order_items.service_id > services.id
+Ref: order_items.order_id > orders.id
+Ref: orders.customer_id > customers.id
+Ref: orders.booking_id > bookings.id
+Ref: orders.cashier_id > users.id
+Ref: payments.confirmed_by > users.id
+Ref: payments.order_id > orders.id

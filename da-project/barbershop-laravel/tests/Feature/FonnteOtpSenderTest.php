@@ -47,7 +47,7 @@ class FonnteOtpSenderTest extends TestCase
                 app(CustomerOtpSender::class)->send('phone', '+6281234567890', '123456');
                 $this->fail('Rejected or invalid responses must not be accepted.');
             } catch (RuntimeException $exception) {
-                $this->assertSame('Fonnte did not accept the WhatsApp OTP request.', $exception->getMessage());
+                $this->assertSame('Fonnte did not accept the OTP request.', $exception->getMessage());
             }
         }
     }

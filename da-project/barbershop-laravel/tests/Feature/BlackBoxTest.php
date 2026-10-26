@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Mail\CustomerVerificationMail;
+use App\Models\Customer;
+use App\Models\CustomerVerificationCode;
 use App\Models\Booking;
 use App\Models\Barber;
 use App\Models\Order;
@@ -11,6 +14,9 @@ use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -18,7 +24,104 @@ class BlackBoxTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_01_halaman_utama_menampilkan_ringkasan_informasi(): void
+    public function test_01_daftar_user_dan_verifikasi_otp_email_serta_whatsapp_berhasil(): void
+    {
+        // Provider responses are simulated; this test does not send real OTPs.
+        config([
+            'customer_verification.fonnte_token' => 'blackbox-dummy-token',
+            'customer_verification.email_mailer' => 'smtp',
+            'mail.mailers.smtp.host' => 'smtp.example.test',
+            'mail.from.address' => 'test@example.test',
+        ]);
+        Mail::fake();
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.fonnte.com/send' => Http::response([
+                'status' => true, 'id' => ['blackbox-accepted-1'],
+            ], 200),
+        ]);
+
+        $this->post(route('customer.register.store'), [
+            'name' => 'Pelanggan Daftar Black-box',
+            'email' => 'daftar.blackbox@homcuts.test',
+            'phone' => '081234567890',
+            'password' => 'KataSandiBenar123!',
+            'password_confirmation' => 'KataSandiBenar123!',
+        ])->assertSessionHasNoErrors()
+            ->assertRedirect(route('customer.verification.notice'));
+
+        $customer = Customer::where('email', 'daftar.blackbox@homcuts.test')->firstOrFail();
+        $this->assertAuthenticatedAs($customer, 'customer');
+        $this->assertSame('+6281234567890', $customer->phone);
+        $this->assertTrue(Hash::check('KataSandiBenar123!', $customer->password));
+        $this->assertNull($customer->email_verified_at);
+        $this->assertNull($customer->phone_verified_at);
+        Mail::assertSent(CustomerVerificationMail::class, 1);
+        Mail::assertSent(CustomerVerificationMail::class,
+            fn ($mail) => $mail->hasTo($customer->email));
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.fonnte.com/send'
+            && $request->method() === 'POST'
+            && $request->hasHeader('Authorization', 'blackbox-dummy-token')
+            && $request['target'] === '6281234567890');
+
+        $emailCode = Mail::sent(CustomerVerificationMail::class)->first()->code;
+        preg_match('/[0-9]{6}/', Http::recorded()->first()[0]['message'], $matches);
+        $this->assertArrayHasKey(0, $matches);
+        $phoneCode = $matches[0];
+        foreach (['email' => $emailCode, 'phone' => $phoneCode] as $channel => $code) {
+            $record = CustomerVerificationCode::where('customer_id', $customer->id)
+                ->where('channel', $channel)->firstOrFail();
+            $this->assertNotNull($record->sent_at);
+            $this->assertTrue(Hash::check($code, $record->code_hash));
+        }
+
+        $this->get(route('customer.dashboard'))
+            ->assertRedirect(route('customer.verification.notice'));
+        $this->post(route('customer.verification.verify', ['channel' => 'email']), [
+            'email_code' => $emailCode,
+        ])->assertSessionHasNoErrors()->assertRedirect(route('customer.verification.notice'));
+        $this->assertNotNull($customer->fresh()->email_verified_at);
+        $this->assertNull($customer->fresh()->phone_verified_at);
+        $this->get(route('customer.dashboard'))
+            ->assertRedirect(route('customer.verification.notice'));
+
+        $this->post(route('customer.verification.verify', ['channel' => 'phone']), [
+            'phone_code' => $phoneCode,
+        ])->assertSessionHasNoErrors()->assertRedirect(route('customer.dashboard'));
+        $this->assertTrue($customer->fresh()->hasVerifiedContacts());
+        $this->get(route('customer.dashboard'))->assertOk()->assertSee($customer->name);
+    }
+
+    public function test_02_login_user_dengan_kredensial_salah_ditolak(): void
+    {
+        $customer = $this->verifiedCustomer();
+        $this->from(route('customer.login'))->post(route('customer.login.store'), [
+            'email' => $customer->email,
+            'password' => 'kata-sandi-salah',
+        ])->assertRedirect(route('customer.login'))
+            ->assertSessionHasErrorsIn('customerLogin', [
+                'email' => 'Email atau kata sandi salah.',
+            ]);
+
+        $this->assertGuest('customer');
+        $this->get(route('customer.dashboard'))->assertRedirect(route('customer.login'));
+    }
+
+    public function test_03_login_user_dengan_kredensial_benar_diterima(): void
+    {
+        $customer = $this->verifiedCustomer();
+        $this->post(route('customer.login.store'), [
+            'email' => $customer->email,
+            'password' => 'KataSandiBenar123!',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('customer.dashboard'));
+
+        $this->assertAuthenticatedAs($customer, 'customer');
+        $this->get(route('customer.dashboard'))->assertOk()
+            ->assertSee('AKUN PELANGGAN')->assertSee($customer->name);
+    }
+
+    public function test_04_halaman_utama_menampilkan_ringkasan_informasi(): void
     {
         $this->get(route('home'))
             ->assertOk()
@@ -27,7 +130,7 @@ class BlackBoxTest extends TestCase
             ->assertSee('Lihat produk');
     }
 
-    public function test_02_booking_sebelum_toko_buka_ditolak(): void
+    public function test_05_booking_sebelum_toko_buka_ditolak(): void
     {
         $response = $this->from(route('booking'))->post(route('bookings.store'), $this->bookingPayload([
             'appointment_time' => '06:59',
@@ -43,7 +146,7 @@ class BlackBoxTest extends TestCase
         $this->assertDatabaseMissing('bookings', ['name' => 'Uji Sebelum Buka']);
     }
 
-    public function test_03_booking_dengan_jadwal_bertabrakan_ditolak(): void
+    public function test_06_booking_dengan_jadwal_bertabrakan_ditolak(): void
     {
         $admin = \App\Models\User::factory()->create(['is_admin' => true]);
         $date = now()->addDays(3)->toDateString();
@@ -72,7 +175,7 @@ class BlackBoxTest extends TestCase
         $this->assertDatabaseMissing('bookings', ['name' => 'Pelanggan Bertabrakan']);
     }
 
-    public function test_04_booking_melewati_batas_waktu_operasional_ditolak(): void
+    public function test_07_booking_melewati_batas_waktu_operasional_ditolak(): void
     {
         $response = $this->from(route('booking'))->post(route('bookings.store'), $this->bookingPayload([
             'service_id' => 'complete',
@@ -90,7 +193,7 @@ class BlackBoxTest extends TestCase
         $this->assertDatabaseMissing('bookings', ['name' => 'Uji Melewati Tutup']);
     }
 
-    public function test_05_booking_pada_jadwal_tersedia_berhasil_dan_menunggu_pembayaran(): void
+    public function test_08_booking_pada_jadwal_tersedia_berhasil_dan_menunggu_pembayaran(): void
     {
         $response = $this->post(route('bookings.store'), $this->bookingPayload([
             'name' => 'Booking Berhasil',
@@ -110,7 +213,7 @@ class BlackBoxTest extends TestCase
             ->assertSee('Bayar tunai di kasir.');
     }
 
-    public function test_06_perubahan_jadwal_booking_admin_tampil_di_status_pelanggan(): void
+    public function test_09_perubahan_jadwal_booking_admin_tampil_di_status_pelanggan(): void
     {
         $admin = $this->admin();
         $oldDate = now()->addDays(5)->toDateString();
@@ -151,7 +254,7 @@ class BlackBoxTest extends TestCase
             ->assertSee($booking->starts_at->translatedFormat('d M Y, H:i'));
     }
 
-    public function test_07_pemesanan_produk_menampilkan_struk_pembayaran_tunai(): void
+    public function test_10_pemesanan_produk_menampilkan_struk_pembayaran_tunai(): void
     {
         $product = Product::where('slug', 'natur-hair-tonic-ginseng-90ml')->firstOrFail();
 
@@ -172,7 +275,7 @@ class BlackBoxTest extends TestCase
             ->assertSee('Bayar tunai di kasir.');
     }
 
-    public function test_08_pemesanan_produk_melebihi_stok_ditolak(): void
+    public function test_11_pemesanan_produk_melebihi_stok_ditolak(): void
     {
         $product = Product::where('slug', 'natur-hair-tonic-ginseng-90ml')->firstOrFail();
         $product->update(['stock' => 1]);
@@ -193,7 +296,7 @@ class BlackBoxTest extends TestCase
         $this->assertSame(1, $product->fresh()->stock);
     }
 
-    public function test_09_kasir_mengonfirmasi_uang_dan_pembayaran_menjadi_lunas(): void
+    public function test_12_kasir_mengonfirmasi_uang_dan_pembayaran_menjadi_lunas(): void
     {
         $admin = $this->admin();
         $product = Product::where('slug', 'natur-hair-tonic-ginseng-90ml')->firstOrFail();
@@ -219,13 +322,13 @@ class BlackBoxTest extends TestCase
         $this->assertNotNull($order->fresh()->paid_at);
     }
 
-    public function test_10_pengguna_belum_login_diarahkan_ke_login_admin(): void
+    public function test_13_pengguna_belum_login_diarahkan_ke_login_admin(): void
     {
         $this->get(route('admin.dashboard'))
             ->assertRedirect(route('login'));
     }
 
-    public function test_11_login_admin_dengan_kredensial_salah_ditolak(): void
+    public function test_14_login_admin_dengan_kredensial_salah_ditolak(): void
     {
         $this->admin([
             'email' => 'admin.blackbox@homcuts.test',
@@ -242,7 +345,7 @@ class BlackBoxTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_12_login_admin_dengan_kredensial_benar_diterima(): void
+    public function test_15_login_admin_dengan_kredensial_benar_diterima(): void
     {
         $admin = $this->admin([
             'email' => 'admin.blackbox@homcuts.test',
@@ -260,7 +363,7 @@ class BlackBoxTest extends TestCase
             ->assertSee('Ringkasan');
     }
 
-    public function test_13_pos_mencatat_transaksi_layanan_pelanggan_walk_in(): void
+    public function test_16_pos_mencatat_transaksi_layanan_pelanggan_walk_in(): void
     {
         $this->travelTo(now()->startOfDay()->setTime(8, 0));
         $admin = $this->admin();
@@ -289,7 +392,7 @@ class BlackBoxTest extends TestCase
         $this->travelBack();
     }
 
-    public function test_14_admin_menambah_data_utama_dan_data_tampil_di_toko(): void
+    public function test_17_admin_menambah_data_utama_dan_data_tampil_di_toko(): void
     {
         Storage::fake('public');
         $admin = $this->admin();
@@ -308,7 +411,7 @@ class BlackBoxTest extends TestCase
             ->assertSee('Produk Black-box');
     }
 
-    public function test_15_admin_mengubah_data_utama_dan_perubahan_tampil_di_toko(): void
+    public function test_18_admin_mengubah_data_utama_dan_perubahan_tampil_di_toko(): void
     {
         $admin = $this->admin();
         $product = Product::where('slug', 'natur-hair-tonic-ginseng-90ml')->firstOrFail();
@@ -341,7 +444,7 @@ class BlackBoxTest extends TestCase
             ->assertSee('45.000');
     }
 
-    public function test_16_admin_mendapat_konfirmasi_lalu_dapat_menghapus_data_utama(): void
+    public function test_19_admin_mendapat_konfirmasi_lalu_dapat_menghapus_data_utama(): void
     {
         $admin = $this->admin();
         $product = Product::where('slug', 'natur-hair-tonic-ginseng-90ml')->firstOrFail();
@@ -360,6 +463,23 @@ class BlackBoxTest extends TestCase
         $this->get(route('shop'))
             ->assertOk()
             ->assertDontSee($product->name);
+    }
+
+
+    private function verifiedCustomer(): Customer
+    {
+        $customer = Customer::create([
+            'name' => 'Pelanggan Login Black-box',
+            'email' => 'login.blackbox@homcuts.test',
+            'phone' => '+6281234567891',
+            'password' => 'KataSandiBenar123!',
+        ]);
+        $customer->forceFill([
+            'email_verified_at' => now(),
+            'phone_verified_at' => now(),
+        ])->save();
+
+        return $customer;
     }
 
     private function bookingPayload(array $overrides = []): array

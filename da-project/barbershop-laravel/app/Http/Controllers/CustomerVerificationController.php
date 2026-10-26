@@ -23,7 +23,7 @@ class CustomerVerificationController extends Controller
         }
 
         return view('customer.verify', [
-            'verificationCodes' => CustomerVerificationCode::query()->where('customer_id', $customer->id)->get()->keyBy('channel'),
+            'verificationCodes' => CustomerVerificationCode::query()->where('customer_id', $customer->id)->whereIn('channel', ['email', 'phone'])->get()->keyBy('channel'),
         ]);
     }
 
@@ -32,7 +32,7 @@ class CustomerVerificationController extends Controller
         $sent = $this->verification->send($request->user('customer'), $channel);
 
         return to_route('customer.verification.notice')->with('status', $sent
-            ? 'Permintaan pengiriman kode diterima. Periksa email atau WhatsApp dan gunakan kode terbaru; kode sebelumnya tidak berlaku.'
+            ? 'Kode baru telah dikirim. Gunakan kode terbaru; kode sebelumnya tidak berlaku.'
             : 'Kontak ini sudah terverifikasi.');
     }
 
@@ -45,13 +45,12 @@ class CustomerVerificationController extends Controller
         ]);
         $this->verification->verify($request->user('customer'), $channel, $data[$field]);
 
-        if ($request->user('customer')->fresh()->hasVerifiedContacts()) {
-            $request->session()->regenerate();
+        $request->session()->regenerate();
 
+        if ($request->user('customer')->hasVerifiedContacts()) {
             return to_route('customer.dashboard')->with('success', 'Email dan nomor WhatsApp terverifikasi. Akun Anda siap digunakan.');
         }
-
-        return to_route('customer.verification.notice')->with('status', 'Verifikasi berhasil. Selesaikan verifikasi kontak yang satunya.');
+        return to_route('customer.verification.notice')->with('status', 'Kontak terverifikasi. Selesaikan verifikasi kontak lainnya.');
     }
 
     public function updateContacts(Request $request): RedirectResponse

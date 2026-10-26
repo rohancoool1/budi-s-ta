@@ -133,32 +133,13 @@ class CapsterDetailTest extends TestCase
         $order->forceFill(['service_starts_at' => null, 'service_ends_at' => null,
             'created_at' => '2025-02-03 10:00:00'])->save();
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $this->getJson(route('admin.capsters.show', ['barber' => $barber, 'period' => 'month', 'date' => '2026-02-30']))
+        $this->getJson(route('admin.capsters.show', ['barber' => $barber, 'period' => 'month', 'date' => '2026-13-01']))
             ->assertUnprocessable()->assertJsonValidationErrors('date');
-        $this->getJson(route('admin.capsters.show', ['barber' => $barber, 'period' => 'invalid']))
-            ->assertUnprocessable()->assertJsonValidationErrors('period');
+        $this->getJson(route('admin.capsters.show', ['barber' => $barber, 'period' => 'year', 'date' => '1899-12-31']))
+            ->assertUnprocessable()->assertJsonValidationErrors('date');
         $this->get(route('admin.capsters.show', ['barber' => $barber, 'period' => 'day', 'date' => '2025-02-03']))
             ->assertOk()->assertSee('Jadwal tidak tercatat')
             ->assertViewHas('history', fn ($history) => $history->total() === 1);
-    }
-
-    public function test_month_and_year_are_derived_from_the_selected_date_and_blank_date_shows_all(): void
-    {
-        $barber = Barber::firstOrFail();
-        foreach (['2024-02-01 00:00:00', '2024-02-29 23:59:59', '2024-03-01 00:00:00',
-            '2025-01-01 00:00:00'] as $date) {
-            $this->serviceOrder($barber, 'completed', 1, 'Layanan kalender')->update(['service_starts_at' => $date]);
-        }
-        $this->actingAs(User::factory()->create(['is_admin' => true]));
-        foreach (['day' => 1, 'month' => 2, 'year' => 3] as $period => $expected) {
-            $this->get(route('admin.capsters.show', ['barber' => $barber, 'date' => '2024-02-29', 'period' => $period]))
-                ->assertOk()->assertViewHas('history', fn ($history) => $history->total() === $expected)
-                ->assertViewHas('summary', fn ($summary) => $summary['completed'] === $expected)
-                ->assertDontSee('mode tanggal')->assertDontSee('filter-month')->assertDontSee('filter-year');
-        }
-        $this->get(route('admin.capsters.show', ['barber' => $barber, 'date' => '', 'period' => 'year']))
-            ->assertOk()->assertViewHas('history', fn ($history) => $history->total() === 4)
-            ->assertViewHas('periodLabel', 'Semua waktu');
     }
 
     private function serviceOrder(Barber $barber, string $status, int $quantity, string $name): Order

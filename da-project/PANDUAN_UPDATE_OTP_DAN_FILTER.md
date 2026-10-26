@@ -1,72 +1,84 @@
-# HOMCUTS — Panduan revisi terbaru
+# Pembaruan HOMCUTS dan pengujian fitur terbaru
 
-Revisi 20 Oktober 2026.
+Paket ini memuat aplikasi, kode pengujian, ERD terpadu, dan bukti eksekusi. Dasarnya adalah arsip da-project-capster-sort.zip yang tersedia. OTP WhatsApp Fonnte serta filter dua input diterapkan kembali sesuai pembaruan yang disepakati. Modifikasi lain pada instalasi lokal pengguna belum dibandingkan karena ZIP instalasi tersebut belum tersedia.
 
-## Verifikasi akun pelanggan
+## Perilaku yang diperbarui
 
-Email tetap memakai OTP melalui SMTP. Verifikasi nomor telepon kembali diwajibkan, dengan OTP WhatsApp melalui Fonnte. Akun aktif setelah keduanya terverifikasi. Petunjuk token, pemasangan, alur akun lama, dan pengujian: [PANDUAN_FONNTE.md](PANDUAN_FONNTE.md).
+- Pelanggan memverifikasi email melalui SMTP dan nomor telepon melalui WhatsApp Fonnte. Kedua kontak wajib valid sebelum akun aktif.
+- Akun lama dengan email valid tetap mempertahankan email tersebut dan diminta memverifikasi nomor WhatsApp.
+- OTP enam angka disimpan sebagai hash, berlaku 10 menit, maksimal lima salah, cooldown 60 detik, maksimal lima kirim per jam menurut akun/kanal dan tujuan/kanal. Pengiriman ulang mengganti kode lama.
+- Kegagalan provider tidak menghapus akun atau menandai nomor valid. API diterima/antre tidak disamakan dengan pesan sampai.
+- Detail capster menggunakan tepat satu input Tanggal dan satu pilihan Periode: hari, bulan, tahun. Tanggal kosong menampilkan semua waktu. Pengurutan melalui judul kolom dipertahankan.
 
-Pertahankan APP_KEY, database, serta SMTP pada .env instalasi Anda. Tambahkan FONNTE_TOKEN lalu rebuild/recreate container sesuai panduan Fonnte. Konfigurasi SMS/Twilio tidak digunakan. Tidak ada migration baru; data verifikasi yang telah ada dipertahankan.
+## Memperbarui instalasi Docker
 
-Riwayat akun tetap hanya untuk pemilik akun. Alur tamu dipertahankan. Email dan nomor yang berubah harus diverifikasi ulang masing-masing; perubahan nomor tidak membatalkan email yang sudah terverifikasi.
+Pertahankan konfigurasi .env dan APP_KEY instalasi yang sudah dipakai. Paket hanya menyediakan .env.example tanpa kredensial nyata. Cocokkan DAFTAR_PERUBAHAN.txt dengan perubahan lokal sebelum menyalin berkas. Tidak ada migration database baru untuk Fonnte, filter atau kode tes; migration pelanggan dan verifikasi sebelumnya tetap disertakan.
 
-## Halaman Capster
+Tambahkan token device Fonnte pada barbershop-laravel/.env, dan pertahankan konfigurasi SMTP yang sudah bekerja:
 
-Panel filter nama capster dan ketersediaan pada daftar utama tetap dihapus. Kolom Detail sebelum Tindakan membuka profil dan riwayat capster, lengkap dengan filter periode dan sort by melalui klik judul kolom.
-
-## Batas pemeriksaan
-
-Pemeriksaan statis dan integritas ZIP dilakukan. PHP/Composer/Docker tidak tersedia, sehingga tes Laravel dan render Blade belum dijalankan pada revisi ini. Email/WhatsApp nyata belum dicoba karena kredensial harus diisi pemilik instalasi. Tes regresi telah diperbarui untuk Fonnte.
-
-## Detail capster
-
-Di Admin → Capster, klik **Details** pada kolom Detail sebelum Tindakan. Halaman menampilkan profil, jam kerja, jumlah layanan selesai, transaksi selesai, layanan belum selesai/dibatalkan, rekap jenis layanan selesai, dan riwayat 15 item per halaman dengan tautan transaksi.
-
-Riwayat memakai item layanan pada transaksi (`order_items`) dengan capster yang bersangkutan, mencakup booking serta walk-in/kasir. Jumlah pekerjaan selesai adalah penjumlahan kuantitas layanan pada transaksi berstatus `completed`; produk, transaksi tertunda, dan transaksi dibatalkan tidak menambah jumlah selesai. Ringkasan meliputi semua hasil yang cocok dengan filter aktif, bukan hanya halaman aktif. Booking tidak dijumlahkan lagi secara terpisah agar tidak terhitung ganda.
-
-Tanggal menunjukkan jadwal mulai/akhir layanan, bukan waktu penyelesaian aktual. Jika jadwal tidak tercatat, halaman menyatakan hal tersebut dan menampilkan tanggal pembuatan transaksi sebagai referensi. Riwayat tanpa item layanan/capster yang tercatat tidak bisa diatribusikan secara otomatis. Tidak ada perubahan skema database. Halaman hanya dapat diakses admin.
-
-Tes `CapsterDetailTest` ditambahkan untuk pembatasan akses, perhitungan dan isolasi riwayat, paginasi, kondisi kosong, serta tautan daftar. Pemeriksaan statis dilakukan; PHPUnit dan render Blade belum dijalankan karena runtime PHP/Composer/Docker tidak tersedia.
-
-## Periode dan pengurutan detail capster
-
-Filter terdiri dari dua input: Tanggal (input date) dan Periode (Berdasarkan hari, Berdasarkan bulan, Berdasarkan tahun). Pilih satu tanggal, lalu Terapkan filter. Contoh 20/10/2026: mode hari menampilkan 20 Oktober 2026; mode bulan menampilkan seluruh Oktober 2026; mode tahun menampilkan seluruh 2026. Untuk hari ini, pilih tanggal hari ini dan Berdasarkan hari. Kosongkan tanggal atau klik Reset untuk seluruh riwayat. Zona waktu mengikuti aplikasi.
-
-Ringkasan dan rekap mengikuti periode pada semua halaman. Periode menggunakan jadwal mulai layanan/booking, lalu tanggal pembuatan transaksi jika jadwal tidak tercatat. Batas akhir periode tidak ikut ke periode sebelumnya.
-
-Klik judul kolom untuk mengurutkan naik/turun. Panah menunjukkan arah aktif; filter tanggal/periode dipertahankan saat mengurutkan atau berpindah halaman. Mengganti filter kembali ke halaman pertama. Input bulan/tahun terpisah dan pilihan mode lama telah dihapus.
-
-Tes regresi disesuaikan untuk dua input, tahun kabisat, batas periode, kondisi tanggal kosong, pengurutan dan paginasi. PHPUnit belum dijalankan karena PHP/Composer/Docker tidak tersedia.
-
-## Mengulang pengujian
-
-Untuk mesin pengembangan dengan PHP 8.4, Composer, Node.js, dan ekstensi SQLite:
-
-```bash
-cd barbershop-laravel
-composer install
-npm ci
-npm run build
-php artisan config:clear
-php vendor/bin/phpunit --do-not-cache-result
+```dotenv
+CUSTOMER_OTP_MAILER=smtp
+FONNTE_TOKEN=isi_token_device_anda
 ```
 
-Gunakan lingkungan pengujian tersendiri. `phpunit.xml` memakai SQLite in-memory secara bawaan, tetapi variabel lingkungan shell/konfigurasi lokal dapat mengubahnya; pastikan tidak menunjuk ke database operasional.
+Jalankan dari folder da-project:
 
-Untuk Docker, dari folder `da-project`, hidupkan database dan pastikan database test tersedia. Pada volume lama, skrip inisialisasi MySQL tidak dijalankan ulang; buat database test jika belum ada. Perintah berikut menggunakan kredensial bawaan `compose.yaml`; sesuaikan bila sudah diubah:
+```sh
+docker compose up -d --build web scheduler
+docker compose exec web php artisan optimize:clear
+docker compose exec web php artisan migrate --force
+```
 
-```bash
+## Menjalankan tes Docker pada MySQL terpisah
+
+Suite test memakai MySQL barbershop_testing, terpisah dari database operasional. RefreshDatabase akan memperbarui database tes. Penjaga dalam tests/TestCase.php menolak database lain, termasuk pengalihan DB_URL.
+
+```sh
 docker compose up -d db
-docker compose exec db mysql -uroot -proot_secret -e "CREATE DATABASE IF NOT EXISTS barbershop_testing; GRANT ALL PRIVILEGES ON barbershop_testing.* TO 'barbershop'@'%';"
 docker compose --profile test build test
-docker compose --profile test run --rm test
 ```
 
-Service `test` memakai dependency development, database `barbershop_testing`, cache/session pengujian, dan tidak memasang volume storage operasional.
+Jika volume db sudah pernah dipakai dan database tes belum dibuat, jalankan skrip inisialisasi berikut sekali:
 
-## Rujukan teknis
+```sh
+docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /docker-entrypoint-initdb.d/01-testing-database.sql'
+```
 
-- Laravel Validation: https://laravel.com/docs/13.x/validation
-- Laravel Mail: https://laravel.com/docs/13.x/mail
+Jalankan suite blackbox dan ambil laporan JUnit sebelum menghapus container hasil tes:
 
-Dokumen pendukung lama dalam folder `output` dipertahankan. Untuk fitur login, OTP, dan petunjuk pengujian yang berubah pada revisi ini, gunakan panduan ini dan kode terbaru.
+```sh
+docker compose --profile test run --name homcuts-blackbox test php vendor/bin/phpunit -c phpunit.blackbox.xml --testdox --do-not-cache-result --log-junit /tmp/blackbox-junit.xml
+docker cp homcuts-blackbox:/tmp/blackbox-junit.xml ./blackbox-junit.xml
+docker rm homcuts-blackbox
+```
+
+Untuk seluruh pengujian aplikasi:
+
+```sh
+docker compose --profile test run --rm test php vendor/bin/phpunit --testdox --do-not-cache-result
+```
+
+## Menjalankan tanpa Docker
+
+Lock dependensi memerlukan PHP minimal 8.4.1; uji paket ini memakai PHP 8.4.23. Siapkan ekstensi yang diminta Composer, termasuk PDO SQLite untuk tes lokal. Dari barbershop-laravel:
+
+```sh
+composer install
+php artisan config:clear
+php vendor/bin/phpunit -c phpunit.blackbox.xml --testdox --do-not-cache-result
+php vendor/bin/phpunit --testdox --do-not-cache-result
+```
+
+Default phpunit.xml dan phpunit.blackbox.xml memakai SQLite :memory:. Jika environment shell menimpa koneksi ke database operasional, penjaga tes menghentikan eksekusi. Jangan menonaktifkan penjaga atau memakai database operasional untuk pengujian.
+
+## Hasil dan bukti
+
+- docs/pengujian/HASIL_PENGUJIAN.md: 90 tes blackbox dengan 746 assertion dan 154 tes total dengan 1565 assertion, semuanya lulus. 90 sudah termasuk 154.
+- docs/pengujian/*-junit.xml: hasil eksekusi PHPUnit.
+- docs/pengujian/PEMETAAN_BLACKBOX.md: pemetaan 40 skenario Bab 3 ke kode dan langkah manual.
+- docs/pengujian/lembar_blackbox_nyata.json: lembar kosong untuk pengujian nyata; tidak diisi sebagai lulus secara otomatis.
+- docs/erd: PNG, SVG, PDF, drawio, DBML lengkap dan ekspor skema tanpa data pelanggan.
+
+Hasil di atas diperoleh pada PHP 8.4.23 dan SQLite dengan email/HTTP fake. Docker/MySQL pada komputer pengguna belum dijalankan di sini. Uji pengiriman ke email/WhatsApp asli, UAT dan SUS memerlukan pelaksanaan nyata dan tidak diwakili oleh hasil PHPUnit. Panduan dan rancangan UAT/SUS ada dalam revisi Bab 3.
+
+Referensi API pengiriman: https://docs.fonnte.com/api-send-message/

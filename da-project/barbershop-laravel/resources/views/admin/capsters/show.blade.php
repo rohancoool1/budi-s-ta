@@ -43,7 +43,7 @@
             <button type="submit" class="btn-primary">Terapkan filter <span>→</span></button>
             <a class="link-button" href="{{ route('admin.capsters.show', $barber) }}">Reset semua filter</a>
         </div>
-        <p class="mt-3 text-xs leading-6 text-muted">Pilih tanggal, lalu tampilkan berdasarkan hari, bulan, atau tahun dari tanggal tersebut. Kosongkan tanggal untuk semua riwayat. Zona waktu: {{ config('app.timezone') }}.</p>
+        <p class="mt-3 text-xs leading-6 text-muted">Periode memakai jadwal layanan; jika jadwal tidak tersedia, tanggal pembuatan transaksi digunakan. Bulan dan tahun diambil dari tanggal yang dipilih. Kosongkan tanggal untuk semua waktu. Klik judul kolom tabel untuk mengurutkan naik atau turun.</p>
     </form>
     <p class="mb-4 text-sm font-bold">Periode: {{ $periodLabel }}</p>
 

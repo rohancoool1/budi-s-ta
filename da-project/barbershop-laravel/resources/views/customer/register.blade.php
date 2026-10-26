@@ -9,7 +9,7 @@
             <a class="text-[9px] font-black uppercase tracking-[.12em] text-muted" href="{{ route('home') }}">← Kembali ke toko</a>
             <p class="section-kicker mt-8">AKUN PELANGGAN</p>
             <h1 class="mt-3 font-display text-5xl tracking-[-.05em]">Buat akun Anda.</h1>
-            <p class="mt-3 text-sm leading-6 text-muted">Setelah mendaftar, verifikasi email dan nomor telepon melalui OTP email dan WhatsApp. Data akun dipakai untuk mengisi booking dan pesanan secara otomatis.</p>
+            <p class="mt-3 text-sm leading-6 text-muted">Setelah mendaftar, verifikasi email melalui OTP email dan nomor telepon melalui OTP WhatsApp. Data akun dipakai untuk mengisi booking dan pesanan secara otomatis.</p>
             <form class="mt-9 grid gap-5 sm:grid-cols-2" method="POST" action="{{ route('customer.register.store') }}" data-customer-register>
                 @csrf
                 <div class="sm:col-span-2">
