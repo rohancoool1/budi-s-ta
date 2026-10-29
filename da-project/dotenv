@@ -1,30 +1,28 @@
-# Satu-satunya .env yang digunakan Docker production: di sebelah compose.yaml.
-# scripts/setup.sh mengisi APP_KEY dan password acak. Jangan commit .env.
-DOMAIN=isi-domain-kamu.com
-ACME_EMAIL=isi-email-kamu@example.com
+# Salin menjadi .env di folder yang SAMA dengan compose.yaml.
+# Mode production, diuji di LAPTOP melalui HTTP localhost.
 APP_NAME="HOMCUTS"
 APP_ENV=production
-APP_KEY=
+APP_KEY=base64:GQe4A8sLlaD+sZ92y4rRm1UyooleZcmGD35qL65N/GI=
 APP_DEBUG=false
-# APP_URL diberikan otomatis oleh Compose menjadi https://${DOMAIN}.
+APP_URL=http://localhost:8000
 APP_TIMEZONE=Asia/Makassar
 APP_LOCALE=id
 APP_FALLBACK_LOCALE=id
 APP_FAKER_LOCALE=id_ID
 APP_MAINTENANCE_DRIVER=file
-TRUST_PROXIES=true
 
 ADMIN_NAME="HOMCUTS Admin"
-ADMIN_EMAIL=isi-email-admin@example.com
-ADMIN_PASSWORD=
+ADMIN_EMAIL=homcutsbarbersho@gmail.com
+ADMIN_PASSWORD=123HOMCUTS
 
+# Password contoh ini hanya untuk database baru di laptop.
 DB_CONNECTION=mysql
 DB_HOST=db
 DB_PORT=3306
 DB_DATABASE=barbershop
 DB_USERNAME=barbershop
-DB_PASSWORD=
-DB_ROOT_PASSWORD=
+DB_PASSWORD=passwordDBSAYAHAYYUK
+DB_ROOT_PASSWORD=passwordDBSAYAHAYYUK
 
 BCRYPT_ROUNDS=12
 LOG_CHANNEL=stderr
@@ -34,7 +32,9 @@ SESSION_LIFETIME=120
 SESSION_ENCRYPT=false
 SESSION_PATH=/
 SESSION_DOMAIN=null
-SESSION_SECURE_COOKIE=true
+SESSION_COOKIE=homcuts_laptop_session
+# false karena laptop memakai http://localhost:8000.
+SESSION_SECURE_COOKIE=false
 SESSION_HTTP_ONLY=true
 SESSION_SAME_SITE=lax
 BROADCAST_CONNECTION=log
@@ -46,10 +46,10 @@ MAIL_MAILER=smtp
 MAIL_SCHEME=smtps
 MAIL_HOST=smtp.gmail.com
 MAIL_PORT=465
-MAIL_USERNAME=
-MAIL_PASSWORD=
-MAIL_FROM_ADDRESS=
+MAIL_USERNAME=homcutsbabershop@gmail.com
+MAIL_PASSWORD="whllpejauajcszyt"
+MAIL_FROM_ADDRESS="homcutsbabershop@gmail.com"
 MAIL_FROM_NAME="${APP_NAME}"
 CUSTOMER_OTP_MAILER=smtp
-FONNTE_TOKEN=
+FONNTE_TOKEN="Y3cbLgd3dyRjmG1dZspe"
 VITE_APP_NAME="${APP_NAME}"

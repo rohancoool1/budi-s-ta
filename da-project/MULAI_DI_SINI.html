@@ -1,0 +1,188 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOMCUTS — mulai dari laptop</title><style>body{font:16px/1.7 system-ui,Segoe UI,sans-serif;background:#f2f5f7;color:#182b38;margin:0}main{max-width:980px;background:white;margin:auto;padding:35px}h1{line-height:1.2;color:#12495c}h2{margin-top:40px;color:#12495c;border-top:1px solid #cbdce3;padding-top:20px}pre{background:#142c39;color:#eff9fc;padding:18px;overflow:auto;border-radius:8px}code{font-family:Consolas,monospace;background:#e9f0f4;padding:2px 4px}pre code{background:none;padding:0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #cbdce3;padding:10px;text-align:left}th{background:#e9f4f6}li{margin:6px 0}a{color:#126184}@media print{body{background:white}main{padding:0}pre{white-space:pre-wrap;color:black;background:#eee}}</style></head><body><main><h1>HOMCUTS — jalankan versi Nginx di laptop dahulu</h1>
+<p>Paket ini dibuat dari <code>da-project.rar</code> yang Anda kirim terakhir. Kodenya sudah diubah agar Laravel berjalan dalam <strong>mode production dengan Nginx + PHP-FPM 8.4 + MySQL 8.4</strong>, dan dapat dibuka di <strong>http://localhost:8000</strong> pada laptop.</p>
+<p>Kerjakan langkah 1–8 berurutan. Semua perintah di bawah dijalankan manual di <strong>Command Prompt (CMD) Windows</strong>. Tidak ada skrip pemasangan yang harus dijalankan. Panduan ini berhenti di laptop; belum mengatur VPS/domain/HTTPS.</p>
+<h2>1. Ekstrak proyek dan buka Docker Desktop</h2>
+<p>Ekstrak ZIP ini ke <code>C:\HOMCUTS-Laptop</code>. Hasil yang benar adalah:</p>
+<ul>
+<li><code>C:\HOMCUTS-Laptop\da-project\compose.yaml</code></li>
+<li><code>C:\HOMCUTS-Laptop\da-project\Dockerfile</code></li>
+<li><code>C:\HOMCUTS-Laptop\da-project\.env.example</code></li>
+<li><code>C:\HOMCUTS-Laptop\da-project\barbershop-laravel\artisan</code></li>
+</ul>
+<p>Kode sudah lengkap dan sudah diubah; tidak perlu menyalin file pengganti satu-satu. Gunakan folder baru ini dahulu, jangan menimpa proyek lama.</p>
+<p>Buka Docker Desktop dan tunggu engine berjalan. Gunakan Linux containers. Jika HOMCUTS lama masih berjalan pada port 8000, klik <strong>Stop</strong> pada grup/container proyek lama di Docker Desktop. Tidak perlu menghapus container atau volume lamanya.</p>
+<p>Buka CMD Windows:</p>
+<pre><code class="language-bat">cd /d C:\HOMCUTS-Laptop\da-project
+docker version
+docker compose version
+</code></pre>
+<p><code>docker version</code> harus menampilkan bagian Client <strong>dan Server</strong>. Jika Server tidak tersambung, selesaikan Docker Desktop dahulu. <strong>Semua perintah berikut tetap dari folder ini</strong>, bukan dari folder <code>barbershop-laravel</code>.</p>
+<h2>2. Buat .env</h2>
+<pre><code class="language-bat">copy .env.example .env
+notepad .env
+</code></pre>
+<p><code>.env</code> yang dipakai paket ini berada <strong>di sebelah <code>compose.yaml</code></strong>. Jangan membuat .env kedua di dalam <code>barbershop-laravel</code>. File contoh di dalam folder Laravel berasal dari proyek development lama dan tidak dipakai oleh Compose baru.</p>
+<p>Isi password admin pilihan Anda, sebaiknya minimal 12 karakter:</p>
+<pre><code class="language-dotenv">ADMIN_EMAIL=admin@homcuts.test
+ADMIN_PASSWORD='ISI_PASSWORD_ADMIN_PILIHAN_ANDA'
+</code></pre>
+<p>Untuk mencoba OTP email dan WhatsApp, isi juga dengan kredensial milik Anda yang sudah berhasil digunakan sebelumnya:</p>
+<pre><code class="language-dotenv">MAIL_USERNAME=alamat-pengirim@gmail.com
+MAIL_PASSWORD='APP_PASSWORD_GMAIL_ANDA'
+MAIL_FROM_ADDRESS=alamat-pengirim@gmail.com
+FONNTE_TOKEN='TOKEN_DEVICE_FONNTE_ANDA'
+</code></pre>
+<p>Pengaturan SMTP contoh memakai Gmail port 465 dan <code>smtps</code>. Jika SMTP sebelumnya berbeda, gunakan pengaturan SMTP Anda. Jangan memakai password login Gmail sebagai App Password. Device Fonnte harus tersambung. Tanpa kredensial ini, halaman utama dan login admin tetap dapat diuji, tetapi pengiriman OTP sungguhan belum dapat diuji.</p>
+<p>Biarkan <code>APP_KEY</code> kosong dahulu; diisi pada langkah 4. Untuk percobaan pertama biarkan nilai database seperti contoh. Pertahankan:</p>
+<pre><code class="language-dotenv">APP_ENV=production
+APP_DEBUG=false
+APP_URL=http://localhost:8000
+SESSION_SECURE_COOKIE=false
+</code></pre>
+<p><code>SESSION_SECURE_COOKIE=false</code> diperlukan karena laptop menggunakan HTTP. Simpan Notepad dengan Ctrl+S, lalu tutup. Jangan menyimpan sebagai <code>.env.txt</code>.</p>
+<h2>3. Build aplikasi</h2>
+<pre><code class="language-bat">docker compose config --quiet
+docker compose build web nginx
+</code></pre>
+<p>Perintah pertama berhasil jika tidak ada pesan error. Tunggu build selesai. Docker memasang dependency PHP dan membangun CSS/JavaScript di dalam image; tidak perlu memasang PHP, Composer, Node, Nginx, atau MySQL secara terpisah di Windows.</p>
+<p>Jika build gagal, berhenti dan periksa errornya; jangan lanjut ke migrasi. Pada build pertama koneksi internet diperlukan untuk mengunduh image dan dependency.</p>
+<h2>4. Buat APP_KEY</h2>
+<pre><code class="language-bat">docker compose run --rm --no-deps web php artisan key:generate --show
+</code></pre>
+<p>Perintah ini menampilkan key, <strong>belum menulisnya ke file</strong>. Salin seluruh hasil yang diawali <code>base64:</code>. Buka lagi:</p>
+<pre><code class="language-bat">notepad .env
+</code></pre>
+<p>Isi baris APP_KEY dengan hasil tersebut:</p>
+<pre><code class="language-dotenv">APP_KEY=base64:HASIL_YANG_BARU_DITAMPILKAN
+</code></pre>
+<p>Simpan lalu tutup. Jangan mengganti APP_KEY setelah data sistem digunakan. Panduan ini memulai database percobaan baru; jika nanti mengimpor data lama, gunakan APP_KEY asli data tersebut.</p>
+<h2>5. Hidupkan database</h2>
+<pre><code class="language-bat">docker compose up -d --wait --wait-timeout 300 db
+</code></pre>
+<p>Tunggu sampai database healthy. Paket memakai proyek Docker bernama <strong><code>homcuts-laptop</code></strong> dan volume baru. Database/transaksi/akun dari proyek lama tidak otomatis ikut, dan volume proyek lama tidak ditimpa.</p>
+<p>Jika database gagal sehat, periksa:</p>
+<pre><code class="language-bat">docker compose logs --tail=80 db
+</code></pre>
+<p>Jangan memakai <code>docker compose down -v</code> untuk mencoba memperbaikinya; opsi <code>-v</code> menghapus data volume. Mengubah password database di .env setelah volume dibuat juga tidak otomatis mengganti password akun MySQL.</p>
+<h2>6. Siapkan tabel dan admin</h2>
+<pre><code class="language-bat">docker compose run --rm --no-deps web php artisan migrate --force
+docker compose run --rm --no-deps web php artisan db:seed --class=AdminUserSeeder --force
+</code></pre>
+<p>Perintah pertama membuat tabel melalui migration proyek. Migration asli juga mengisi katalog/pengaturan awal dan dapat membuat admin dari konfigurasi. Perintah kedua memastikan admin dari ADMIN_EMAIL tersedia; password admin yang sudah ada tidak direset.</p>
+<p>Gunakan email admin yang khusus untuk admin, bukan email akun non-admin yang ingin dipertahankan. Jangan menjalankan <code>db:seed</code> tanpa nama class untuk langkah ini; itu dapat mengisi data lain melalui seeder proyek.</p>
+<p>Tidak perlu menjalankan <code>storage:link</code>; tautan dan struktur storage sudah dibuat di dalam image. Unggahan disimpan dalam named volume yang dibaca Nginx.</p>
+<h2>7. Jalankan website</h2>
+<pre><code class="language-bat">docker compose up -d --wait
+docker compose ps
+</code></pre>
+<p>Harus ada empat service: <strong>db, web, nginx, scheduler</strong>. db/web/nginx memiliki healthcheck; scheduler cukup berstatus berjalan. Migrasi tidak dijalankan saat container mulai. Scheduler hanya menjalankan tugas aplikasi, misalnya kedaluwarsa pembayaran.</p>
+<h2>8. Buka browser</h2>
+<p>Pelanggan: <strong>http://localhost:8000</strong></p>
+<p>Admin: <strong>http://localhost:8000/admin/login</strong></p>
+<p>Login admin menggunakan ADMIN_EMAIL dan ADMIN_PASSWORD yang Anda isi pada langkah 2. Gunakan alamat localhost secara konsisten, jangan berganti ke 127.0.0.1 saat menguji login.</p>
+<p>Periksa berurutan:</p>
+<ol>
+<li>Halaman utama terbuka dan CSS/gambar tampil.</li>
+<li>Admin dapat login dan membuka dashboard.</li>
+<li>Data capster/layanan/produk tampil; perubahan dan unggah gambar tersimpan.</li>
+<li>Detail capster, sort kolom, serta filter tanggal/periode berjalan.</li>
+<li>Jika kredensial sudah diisi, pelanggan dapat menerima OTP email dan WhatsApp, lalu menyelesaikan verifikasi.</li>
+<li>Booking, pembayaran, dan riwayat berjalan seperti versi sebelumnya.</li>
+</ol>
+<p><strong>Berhenti sampai tahap ini dahulu.</strong> Setelah hasil di laptop benar, konfigurasi publik VPS dapat disiapkan sebagai tahap berikutnya. Port dalam paket ini sengaja terikat ke laptop (<code>127.0.0.1:8000</code>), belum untuk akses internet/LAN.</p>
+<h2>Jika terjadi error</h2>
+<p>Jalankan dari folder <code>da-project</code>:</p>
+<pre><code class="language-bat">docker compose ps
+docker compose logs --tail=100 web nginx scheduler
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Gejala</th>
+<th>Periksa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Port 8000 already allocated</td>
+<td>Stop HOMCUTS lama/container lain yang memakai port 8000, lalu ulangi langkah 7.</td>
+</tr>
+<tr>
+<td>No application encryption key</td>
+<td>APP_KEY pada <code>.env</code> root harus sudah terisi hasil langkah 4.</td>
+</tr>
+<tr>
+<td>500 / tabel tidak ada</td>
+<td>Langkah migrasi harus berhasil pada database yang sedang dipakai. Periksa log web.</td>
+</tr>
+<tr>
+<td>502 Bad Gateway</td>
+<td>Periksa status/health dan log service web/PHP-FPM.</td>
+</tr>
+<tr>
+<td>Login gagal/419</td>
+<td>Gunakan localhost:8000, SESSION_SECURE_COOKIE=false; bila cookie lama mengganggu coba jendela incognito.</td>
+</tr>
+<tr>
+<td>OTP gagal, halaman lain normal</td>
+<td>Periksa SMTP/Fonnte dan koneksi internet; jangan mengubah mode production menjadi debug publik.</td>
+</tr>
+<tr>
+<td>Permission denied pada storage</td>
+<td>Untuk volume percobaan ini, jalankan perintah izin di bawah.</td>
+</tr>
+</tbody>
+</table>
+<p>Jika storage benar-benar bermasalah:</p>
+<pre><code class="language-bat">docker compose run --rm --no-deps --user root web chown -R www-data:www-data storage
+docker compose run --rm --no-deps --user root web chmod 755 storage storage/app storage/app/public
+docker compose restart web
+</code></pre>
+<p>Jika mengirim error untuk diperiksa, kirim teks perintah/error dan status container. Jangan menyertakan isi .env, password, atau token.</p>
+<h2>Setelah berhasil: cache production (opsional untuk percobaan pertama)</h2>
+<pre><code class="language-bat">docker compose exec web php artisan optimize
+docker compose exec scheduler php artisan optimize
+docker compose restart web scheduler
+</code></pre>
+<p>Cache config, route, dan view dibuat pada container masing-masing. Restart memastikan PHP-FPM membaca hasil baru karena OPcache aktif. Jika container dibuat ulang, jalankan lagi optimasi bila diperlukan.</p>
+<h2>Mengubah .env atau kode setelah berhasil</h2>
+<p>Jika hanya mengubah SMTP/Fonnte atau pengaturan aplikasi di .env:</p>
+<pre><code class="language-bat">docker compose up -d --no-deps --force-recreate --wait web scheduler
+</code></pre>
+<p>Ini membaca environment baru. Jika sudah mengaktifkan cache, jalankan lagi tiga perintah optimasi di bagian sebelumnya. Mengedit ADMIN_PASSWORD tidak mereset akun yang sudah tercatat; gunakan password akun yang sudah dibuat. Prosedur ini bukan cara mengganti password MySQL atau APP_KEY pada data yang sudah dipakai.</p>
+<p>Jika mengubah kode aplikasi atau konfigurasi Nginx:</p>
+<pre><code class="language-bat">docker compose build web nginx
+docker compose stop scheduler
+docker compose run --rm --no-deps web php artisan migrate --force
+docker compose up -d --force-recreate --wait
+</code></pre>
+<p>Source tidak dipasang sebagai bind mount; perubahan kode memerlukan build ulang. Lakukan backup dahulu jika sudah ada data penting. Jangan menjalankan langkah lanjutan setelah build/migration gagal.</p>
+<h2>Mematikan dan menyalakan kembali</h2>
+<pre><code class="language-bat">docker compose stop
+</code></pre>
+<p>Untuk menjalankan kembali:</p>
+<pre><code class="language-bat">docker compose up -d --wait
+</code></pre>
+<p>Tidak perlu build, membuat APP_KEY, atau migrasi ulang hanya untuk membuka aplikasi kembali. Data tetap ada selama volume tidak dihapus.</p>
+<h2>Pengujian kode</h2>
+<p>Stack berikut memakai MySQL sementara <code>barbershop_testing</code>, bukan volume database aplikasi:</p>
+<pre><code class="language-bat">docker compose -f compose.test.yaml build test
+docker compose -f compose.test.yaml run --rm test
+docker compose -f compose.test.yaml down
+</code></pre>
+<p>Untuk 19 skenario blackbox saja, setelah build test:</p>
+<pre><code class="language-bat">docker compose -f compose.test.yaml run --rm test php vendor/bin/phpunit tests/Feature/BlackBoxTest.php --testdox --do-not-cache-result
+docker compose -f compose.test.yaml down
+</code></pre>
+<p>Test pengiriman gagal memakai respons tiruan dengan sengaja. Warning OTP dalam skenario tersebut berbeda dari kegagalan OTP sungguhan pada aplikasi. Lihat hasil akhir test.</p>
+<h2>Perubahan kode dalam paket</h2>
+<ul>
+<li>Dockerfile: PHP CLI/artisan serve diganti PHP-FPM; image Nginx ditambahkan; dependency sesuai lockfile dan aset dibangun di image.</li>
+<li>Compose: port 8000 dilayani Nginx, database/FPM tidak membuka port host, volume persisten, healthcheck, logging terbatas, dan startup tanpa migrasi.</li>
+<li><code>.env.example</code> di root: production/debug=false dengan URL HTTP localhost dan cookie yang sesuai.</li>
+<li><code>.dockerignore</code>: kredensial, cache, dependency lokal, dan data runtime tidak masuk image.</li>
+<li><code>docker/php/</code> dan <code>docker/nginx/</code>: konfigurasi server.</li>
+<li><code>config/admin.php</code> dan <code>AdminUserSeeder.php</code>: pengaturan admin dibaca melalui config agar kompatibel dengan config cache.</li>
+<li><code>compose.test.yaml</code> dan test admin: pengujian terpisah dari database aplikasi.</li>
+</ul>
+<p>Fitur bisnis diambil dari arsip terbaru Anda. Bukti dan batas pemeriksaan ada dalam <code>HASIL_PEMERIKSAAN.md</code>. Panduan pengembangan lama yang masih ada di proyek bukan langkah menjalankan paket ini; gunakan README ini.</p></main></body></html>

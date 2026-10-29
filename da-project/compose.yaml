@@ -1,4 +1,5 @@
-name: homcuts-production
+# Laptop: http://localhost:8000. Jalankan langkah README.md secara manual.
+name: homcuts-laptop
 
 x-logging: &logging
   driver: json-file
@@ -7,32 +8,30 @@ x-logging: &logging
     max-file: "3"
 
 x-app: &app
-  image: homcuts-app:production
+  image: homcuts-app:laptop
   build:
     context: .
     target: app
-  env_file: .env
+  env_file:
+    - .env
   environment:
     APP_ENV: production
     APP_DEBUG: "false"
-    APP_URL: https://${DOMAIN:?Isi DOMAIN di .env}
+    LOG_CHANNEL: stderr
     DB_CONNECTION: mysql
     DB_HOST: db
     DB_PORT: "3306"
     DB_DATABASE: barbershop
     DB_USERNAME: barbershop
-    DB_PASSWORD: ${DB_PASSWORD:?Jalankan scripts/setup.sh}
+    DB_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD pada .env}
     DB_URL: ""
-    SESSION_SECURE_COOKIE: "true"
-    TRUST_PROXIES: "true"
-    LOG_CHANNEL: stderr
   volumes:
     - laravel_storage:/var/www/html/storage
-  networks: [backend]
   init: true
   restart: unless-stopped
   logging: *logging
-  security_opt: [no-new-privileges:true]
+  security_opt:
+    - no-new-privileges:true
 
 services:
   db:
@@ -40,17 +39,16 @@ services:
     environment:
       MYSQL_DATABASE: barbershop
       MYSQL_USER: barbershop
-      MYSQL_PASSWORD: ${DB_PASSWORD:?Jalankan scripts/setup.sh}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Jalankan scripts/setup.sh}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD pada .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Isi DB_ROOT_PASSWORD pada .env}
     volumes:
       - mysql_data:/var/lib/mysql
-    networks: [backend]
     healthcheck:
       test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" -Nse "SELECT 1" >/dev/null']
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 30
-      start_period: 60s
+      retries: 40
+      start_period: 30s
     restart: unless-stopped
     logging: *logging
 
@@ -62,10 +60,36 @@ services:
         condition: service_healthy
     healthcheck:
       test: [CMD-SHELL, 'SCRIPT_NAME=/fpm-ping SCRIPT_FILENAME=/fpm-ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong']
-      interval: 15s
+      interval: 10s
       timeout: 5s
-      start_period: 45s
+      start_period: 30s
       retries: 5
+
+  nginx:
+    image: homcuts-nginx:laptop
+    build:
+      context: .
+      target: nginx
+    ports:
+      - "127.0.0.1:8000:80"
+    volumes:
+      - type: volume
+        source: laravel_storage
+        target: /var/www/html/storage
+        read_only: true
+        volume:
+          nocopy: true
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null http://127.0.0.1/up || exit 1']
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
 
   scheduler:
     <<: *app
@@ -75,59 +99,9 @@ services:
         condition: service_healthy
     healthcheck:
       disable: true
+    stop_signal: SIGTERM
     stop_grace_period: 60s
-
-  nginx:
-    image: homcuts-nginx:production
-    build:
-      context: .
-      target: nginx
-    volumes:
-      - type: volume
-        source: laravel_storage
-        target: /var/www/html/storage
-        read_only: true
-        volume:
-          nocopy: true
-    networks: [frontend, backend]
-    depends_on:
-      web:
-        condition: service_healthy
-    healthcheck:
-      test: [CMD-SHELL, 'wget -q -O /dev/null http://127.0.0.1/up || exit 1']
-      interval: 15s
-      timeout: 5s
-      start_period: 30s
-      retries: 5
-    restart: unless-stopped
-    logging: *logging
-
-  edge:
-    image: caddy:2-alpine
-    environment:
-      DOMAIN: ${DOMAIN:?Isi DOMAIN di .env}
-      ACME_EMAIL: ${ACME_EMAIL:?Isi ACME_EMAIL di .env}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    networks: [frontend]
-    depends_on:
-      nginx:
-        condition: service_healthy
-    restart: unless-stopped
-    logging: *logging
-
-networks:
-  frontend:
-  backend:
 
 volumes:
   mysql_data:
   laravel_storage:
-  caddy_data:
-  caddy_config:

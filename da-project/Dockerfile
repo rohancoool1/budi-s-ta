@@ -32,19 +32,16 @@ WORKDIR /var/www/html
 COPY --chown=www-data:www-data barbershop-laravel ./
 COPY --from=vendor --chown=www-data:www-data /app/vendor ./vendor
 COPY --from=assets --chown=www-data:www-data /app/public/build ./public/build
-COPY --chmod=755 docker/php/entrypoint.sh /usr/local/bin/homcuts-entrypoint
-COPY --chmod=755 docker/php/init-storage.sh /usr/local/bin/homcuts-init-storage
-COPY docker/php/preflight.php /opt/homcuts/preflight.php
 RUN mkdir -p storage/app/private storage/app/public storage/framework/cache/data \
         storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && rm -rf public/storage \
     && ln -s /var/www/html/storage/app/public public/storage \
     && rm -f public/hot \
     && php artisan package:discover --ansi \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod 755 storage storage/app storage/app/public
 USER www-data
 EXPOSE 9000
-ENTRYPOINT ["homcuts-entrypoint"]
 CMD ["php-fpm", "-F"]
 STOPSIGNAL SIGQUIT
 

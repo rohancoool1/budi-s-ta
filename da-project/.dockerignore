@@ -26,3 +26,4 @@ tmp
 *.rar
 *.log
 .DS_Store
+backup-*

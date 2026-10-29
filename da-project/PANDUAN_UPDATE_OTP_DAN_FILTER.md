@@ -1,4 +1,4 @@
-> Untuk paket production ini, gunakan `.env` di akar paket dan langkah pada `PANDUAN_PRODUCTION.md`. Perintah development dalam catatan lama berikut tidak digunakan untuk deploy production.
+> Cara menjalankan paket Nginx di laptop ada di README.md. Gunakan .env root. Perintah development lama di bawah bukan langkah pemasangan paket ini.
 
 # Pembaruan HOMCUTS dan pengujian fitur terbaru
 

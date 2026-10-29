@@ -4,3 +4,4 @@ backups/
 *.zip
 .DS_Store
 .deploy.lock
+backup-*/
