@@ -1,0 +1,6 @@
+.env
+backups/
+*.log
+*.zip
+.DS_Store
+.deploy.lock

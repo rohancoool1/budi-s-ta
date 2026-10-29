@@ -10,8 +10,8 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $email = (string) env('ADMIN_EMAIL');
-        $password = (string) env('ADMIN_PASSWORD');
+        $email = (string) config('deployment.admin_email');
+        $password = (string) config('deployment.admin_password');
 
         if ($email === '' || $password === '') {
             return;
@@ -29,7 +29,7 @@ class AdminUserSeeder extends Seeder
         }
 
         DB::table('users')->insert([
-            'name' => env('ADMIN_NAME', 'HOMCUTS Admin'),
+            'name' => config('deployment.admin_name', 'HOMCUTS Admin'),
             'email' => $email,
             'password' => Hash::make($password),
             'is_admin' => true,

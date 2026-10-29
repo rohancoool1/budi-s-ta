@@ -1,97 +1,66 @@
-# Build Laravel's PHP dependencies.
-FROM composer:2 AS vendor
+# syntax=docker/dockerfile:1
+FROM php:8.4-fpm-bookworm AS php-base
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       ca-certificates curl unzip libfcgi-bin libicu-dev libxml2-dev libonig-dev libzip-dev libsqlite3-dev \
+    && docker-php-ext-install -j2 bcmath dom intl mbstring pcntl pdo_mysql pdo_sqlite zip opcache \
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+COPY docker/php/homcuts.ini /usr/local/etc/php/conf.d/zz-homcuts.ini
+COPY docker/php/zz-homcuts.conf /usr/local/etc/php-fpm.d/zz-homcuts.conf
 
+FROM php-base AS vendor
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 WORKDIR /app
-
 COPY barbershop-laravel/composer.json barbershop-laravel/composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --no-scripts --prefer-dist --optimize-autoloader
 
-RUN composer install \
-    --no-dev \
-    --no-interaction \
-    --no-progress \
-    --no-scripts \
-    --prefer-dist \
-    --optimize-autoloader
-
-
-# Test dependencies are isolated from the production image.
 FROM vendor AS vendor-test
-
 RUN composer install --no-interaction --no-progress --no-scripts --prefer-dist --optimize-autoloader
 
-
-# Compile Tailwind CSS and the small plain JavaScript file.
 FROM node:22-alpine AS assets
-
 WORKDIR /app
-
 COPY barbershop-laravel/package.json barbershop-laravel/package-lock.json ./
 RUN npm ci
-
 COPY barbershop-laravel/resources ./resources
 COPY barbershop-laravel/public ./public
 COPY barbershop-laravel/vite.config.js ./vite.config.js
+RUN npm run build && rm -f public/hot
 
-RUN npm run build
-
-
-# Run the Laravel application.
-FROM php:8.4-cli-bookworm AS runtime
-
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        curl \
-        libicu-dev \
-        libxml2-dev \
-        libonig-dev \
-    && docker-php-ext-install \
-        bcmath \
-        dom \
-        intl \
-        mbstring \
-        pcntl \
-        pdo_mysql \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
+FROM php-base AS runtime
 WORKDIR /var/www/html
-
 COPY --chown=www-data:www-data barbershop-laravel ./
 COPY --from=vendor --chown=www-data:www-data /app/vendor ./vendor
 COPY --from=assets --chown=www-data:www-data /app/public/build ./public/build
-
-RUN mkdir -p \
-        storage/app/private \
-        storage/framework/cache/data \
-        storage/framework/sessions \
-        storage/framework/views \
-        storage/logs \
-        bootstrap/cache \
+COPY --chmod=755 docker/php/entrypoint.sh /usr/local/bin/homcuts-entrypoint
+COPY --chmod=755 docker/php/init-storage.sh /usr/local/bin/homcuts-init-storage
+COPY docker/php/preflight.php /opt/homcuts/preflight.php
+RUN mkdir -p storage/app/private storage/app/public storage/framework/cache/data \
+        storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && rm -rf public/storage \
-    && chown -R www-data:www-data storage bootstrap/cache \
+    && ln -s /var/www/html/storage/app/public public/storage \
+    && rm -f public/hot \
     && php artisan package:discover --ansi \
-    && php artisan storage:link
-
+    && chown -R www-data:www-data storage bootstrap/cache
 USER www-data
+EXPOSE 9000
+ENTRYPOINT ["homcuts-entrypoint"]
+CMD ["php-fpm", "-F"]
+STOPSIGNAL SIGQUIT
 
-EXPOSE 8000
-
-HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl --fail --silent http://127.0.0.1:8000/ > /dev/null || exit 1
-
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
-
-
-# Run PHPUnit without depending on a host-installed vendor directory.
 FROM runtime AS testing
-
 USER root
 COPY --from=vendor-test --chown=www-data:www-data /app/vendor ./vendor
-RUN php artisan package:discover --ansi \
-    && chown -R www-data:www-data bootstrap/cache
+RUN php artisan package:discover --ansi && chown -R www-data:www-data bootstrap/cache
 USER www-data
-CMD ["php", "vendor/bin/phpunit", "--do-not-cache-result"]
+CMD ["php", "vendor/bin/phpunit", "--testdox", "--do-not-cache-result"]
 
+FROM nginx:stable-alpine AS nginx
+COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=assets /app/public /var/www/html/public
+RUN rm -rf /var/www/html/public/storage \
+    && mkdir -p /var/www/html/storage/app/public \
+    && ln -s /var/www/html/storage/app/public /var/www/html/public/storage
+EXPOSE 80
 
-# Keep the default image free of development dependencies.
 FROM runtime AS app

@@ -1,3 +1,5 @@
+> Untuk paket production ini, gunakan `.env` di akar paket dan langkah pada `PANDUAN_PRODUCTION.md`. Perintah development dalam catatan lama berikut tidak digunakan untuk deploy production.
+
 # Pembaruan HOMCUTS dan pengujian fitur terbaru
 
 Paket ini memuat aplikasi, kode pengujian, ERD terpadu, dan bukti eksekusi. Dasarnya adalah arsip da-project-capster-sort.zip yang tersedia. OTP WhatsApp Fonnte serta filter dua input diterapkan kembali sesuai pembaruan yang disepakati. Modifikasi lain pada instalasi lokal pengguna belum dibandingkan karena ZIP instalasi tersebut belum tersedia.

@@ -1,3 +1,5 @@
+> Untuk paket production ini, gunakan `.env` di akar paket dan langkah pada `PANDUAN_PRODUCTION.md`. Perintah development dalam catatan lama berikut tidak digunakan untuk deploy production.
+
 # HOMCUTS — OTP email dan WhatsApp Fonnte
 
 Revisi 20 Oktober 2026. Verifikasi email tetap melalui SMTP; nomor telepon diverifikasi melalui OTP WhatsApp Fonnte. Kedua kontak harus terverifikasi untuk mengakses akun dan bertransaksi sebagai pelanggan yang masuk.
