@@ -2,7 +2,7 @@
 # Mode production, diuji di LAPTOP melalui HTTP localhost.
 APP_NAME="HOMCUTS"
 APP_ENV=production
-APP_KEY=base64:GQe4A8sLlaD+sZ92y4rRm1UyooleZcmGD35qL65N/GI=
+APP_KEY=
 APP_DEBUG=false
 APP_URL=http://localhost:8000
 APP_TIMEZONE=Asia/Makassar
@@ -46,10 +46,10 @@ MAIL_MAILER=smtp
 MAIL_SCHEME=smtps
 MAIL_HOST=smtp.gmail.com
 MAIL_PORT=465
-MAIL_USERNAME=homcutsbabershop@gmail.com
-MAIL_PASSWORD="whllpejauajcszyt"
-MAIL_FROM_ADDRESS="homcutsbabershop@gmail.com"
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_FROM_ADDRESS=
 MAIL_FROM_NAME="${APP_NAME}"
 CUSTOMER_OTP_MAILER=smtp
-FONNTE_TOKEN="Y3cbLgd3dyRjmG1dZspe"
+FONNTE_TOKEN=
 VITE_APP_NAME="${APP_NAME}"

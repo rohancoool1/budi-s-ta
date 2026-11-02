@@ -21,6 +21,35 @@
 }
 
 @layer components {
+    .activity-chart-pair { display: grid; gap: 1rem; min-width: 0; }
+    @media (min-width: 1800px) {
+        .activity-chart-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .activity-chart { min-width: 0; max-width: 100%; padding: 1.25rem; border: 1px solid rgb(23 23 20 / 15%); background: var(--color-paper); }
+    .activity-chart__heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+    .activity-chart__eyebrow { margin-bottom: .35rem; font-size: .65rem; font-weight: 800; color: var(--color-orange); text-transform: uppercase; letter-spacing: .1em; }
+    .activity-chart__total { font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+    .activity-chart__total span { display: block; margin-top: .25rem; font-size: .65rem; font-weight: 400; color: var(--color-muted); }
+    .activity-chart__description { margin-top: .75rem; font-size: .75rem; line-height: 1.7; color: var(--color-muted); }
+    .activity-chart__viewport { max-width: 100%; margin-top: 1rem; overflow-x: auto; overscroll-behavior-x: contain; }
+    .activity-chart__viewport:focus-visible { outline: 2px solid var(--color-orange); outline-offset: 2px; }
+    .activity-chart svg { display: block; width: 100%; height: auto; }
+    .activity-chart__axis { fill: var(--color-muted); font-size: 11px; font-family: Arial, sans-serif; }
+    .activity-chart__grid { stroke: rgb(23 23 20 / 12%); stroke-width: 1; }
+    .activity-chart__bar { fill: var(--color-orange); }
+    .activity-chart__bar:hover { fill: var(--color-ink); }
+    .activity-chart__line { fill: none; stroke: #53754b; stroke-width: 3; stroke-linejoin: round; }
+    .activity-chart__dot { fill: #53754b; stroke: var(--color-paper); stroke-width: 1.5; }
+    .activity-chart__empty { padding: .75rem; background: var(--color-cream); font-size: .8rem; }
+    .activity-chart__hint { margin-top: .5rem; font-size: .7rem; color: var(--color-muted); }
+    .activity-chart__details { margin-top: 1rem; border-top: 1px solid rgb(23 23 20 / 15%); padding-top: .75rem; font-size: .75rem; }
+    .activity-chart__details summary { cursor: pointer; font-weight: 700; }
+    .activity-chart__data { max-height: 18rem; overflow: auto; margin-top: .75rem; }
+    .activity-chart__data table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .activity-chart__data th, .activity-chart__data td { border-bottom: 1px solid rgb(23 23 20 / 10%); padding: .6rem; text-align: left; }
+    .activity-chart__data th { font-weight: 600; }
+    .activity-chart__data td { text-align: right; }
+
     .font-display { font-family: Georgia, 'Times New Roman', serif; }
 
     .nav-link {

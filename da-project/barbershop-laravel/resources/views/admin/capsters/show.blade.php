@@ -57,6 +57,11 @@
     </div>
     <p class="mb-6 text-xs leading-6 text-muted">Ringkasan sesuai periode aktif (semua halaman): jumlah layanan mengikuti kuantitas item layanan pada transaksi capster ini. Hanya transaksi berstatus selesai dihitung sebagai pekerjaan selesai; produk tidak dihitung. Booking dan transaksi kasir dihitung satu kali dari catatan transaksi.</p>
 
+    <div class="mb-6">
+        <x-activity-chart id="capster-services" :title="'Layanan selesai — '.$barber->name" :series="$serviceChart"
+            :description="$periodLabel.'. Jumlah layanan selesai berdasarkan jadwal layanan, dengan tanggal transaksi sebagai pengganti jika jadwal kosong. Bukan tanggal penyelesaian aktual. Zona waktu '.config('app.timezone').'.'" />
+    </div>
+
     <section class="mb-6 border border-ink/15 bg-paper p-5">
         <h2 class="font-display text-2xl">Layanan yang telah dikerjakan</h2>
         <div class="mt-4 flex flex-wrap gap-3">

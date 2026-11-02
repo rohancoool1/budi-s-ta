@@ -3,7 +3,6 @@
 @section('title', 'Dashboard')
 
 @section('content')
-    <div data-live-region="dashboard-content">
     <div class="mb-9 flex flex-col justify-between gap-5 md:flex-row md:items-end">
         <div>
             <p class="text-[9px] font-black uppercase tracking-[.2em] text-orange">Ringkasan operasional</p>
@@ -13,7 +12,7 @@
         <p class="text-[9px] font-black uppercase tracking-[.13em] text-muted">{{ now()->translatedFormat('l, d F Y') }}</p>
     </div>
 
-    <section class="grid gap-px border border-ink/15 bg-ink/15 sm:grid-cols-2 xl:grid-cols-4">
+    <section data-live-region="dashboard-metrics" class="grid gap-px border border-ink/15 bg-ink/15 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($metrics as $metric)
             <a href="{{ route('admin.resources.index', array_merge(['resource' => $metric['resource']], $metric['query'] ?? [])) }}" class="group bg-paper p-6 transition hover:bg-cream">
                 <div class="flex items-start justify-between">
@@ -24,6 +23,46 @@
             </a>
         @endforeach
     </section>
+
+    {{-- Outside live regions so a refresh cannot discard an unfinished filter. --}}
+    <form id="dashboard-chart-filters" method="GET" action="{{ route('admin.dashboard') }}" class="mt-8 border border-ink/15 bg-paper p-5">
+        <h2 class="font-display text-2xl">Grafik transaksi</h2>
+        @foreach (['transaction_q', 'transaction_source', 'transaction_payment', 'transaction_sort', 'transaction_direction'] as $key)
+            @if (is_string(request($key)) && request($key) !== '')
+                <input type="hidden" name="{{ $key }}" value="{{ request($key) }}">
+            @endif
+        @endforeach
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+                <label for="chart-date" class="field-label mb-2">Tanggal</label>
+                <input id="chart-date" name="chart_date" type="date" min="1900-01-01" max="9998-12-31" class="form-control" value="{{ old('chart_date', $chartFilters['date']) }}" required>
+                @error('chart_date')<p class="mt-2 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="chart-period" class="field-label mb-2">Periode</label>
+                <select id="chart-period" name="chart_period" class="form-control">
+                    @foreach (['day' => 'Berdasarkan hari', 'month' => 'Berdasarkan bulan', 'year' => 'Berdasarkan tahun'] as $value => $label)
+                        <option value="{{ $value }}" @selected($chartFilters['period'] === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('chart_period')<p class="mt-2 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
+            </div>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-4">
+            <button class="btn-primary" type="submit">Tampilkan grafik <span>→</span></button>
+            <a class="link-button" href="{{ route('admin.dashboard', ['chart_date' => today()->toDateString(), 'chart_period' => 'day']) }}">Hari ini</a>
+            <a class="link-button" href="{{ route('admin.dashboard') }}">Bulan ini</a>
+        </div>
+        <p class="mt-3 text-xs leading-6 text-muted">Filter ini berlaku untuk kedua grafik. Kartu ringkasan dan daftar transaksi terbaru tetap memakai cakupannya sendiri. Zona waktu {{ config('app.timezone') }}.</p>
+    </form>
+
+    <div data-live-region="dashboard-content">
+    <div class="activity-chart-pair mt-4">
+        <x-activity-chart id="dashboard-transactions" title="Jumlah transaksi" :series="$activityCharts['transactions']"
+            :description="$activityCharts['label'].'. Dihitung dari tanggal pembuatan transaksi. Transaksi atau booking yang dibatalkan tidak dihitung. Satu transaksi dihitung sekali walaupun memiliki beberapa item atau pembayaran.'" />
+        <x-activity-chart id="dashboard-payments" title="Pembayaran diterima" kind="line" :series="$activityCharts['payments']"
+            :description="$activityCharts['label'].'. Pembayaran yang telah dikonfirmasi, berdasarkan tanggal pembayaran. DP dan pelunasan masuk pada tanggal masing-masing. Angka ini menunjukkan penerimaan pembayaran sebelum pengembalian dana.'" />
+    </div>
 
     <section class="mt-8 border border-ink/15 bg-paper">
         <div class="flex flex-col justify-between gap-4 border-b border-ink/15 p-5 sm:flex-row sm:items-center">

@@ -6,14 +6,26 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Services\ActivityChartService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request, ActivityChartService $charts): View
     {
+        $validated = $request->validate([
+            'chart_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:9998-12-31'],
+            'chart_period' => ['nullable', Rule::in(['day', 'month', 'year'])],
+        ]);
+        $chartFilters = [
+            'date' => $validated['chart_date'] ?? today()->toDateString(),
+            'period' => $validated['chart_period'] ?? 'month',
+        ];
+        $activityCharts = $charts->dashboard($chartFilters['date'], $chartFilters['period']);
+
         $recentOrders = Order::with(['booking.barber', 'items.barber', 'latestPayment'])
             ->where('status', '!=', 'cancelled')
             ->whereDoesntHave('booking', fn ($query) => $query->where('status', 'cancelled'));
@@ -67,6 +79,8 @@ class DashboardController extends Controller
         }
 
         return view('admin.dashboard', [
+            'chartFilters' => $chartFilters,
+            'activityCharts' => $activityCharts,
             'metrics' => [
                 ['label' => 'Booking menunggu pembayaran', 'value' => Booking::where('status', 'pending')->whereHas('transaction', fn ($query) => $query->where('payment_status', 'unpaid')->where('status', '!=', 'cancelled'))->count(), 'resource' => 'orders', 'query' => ['tab' => 'booking']],
                 ['label' => 'Booking aktif / lunas', 'value' => Booking::where('status', 'confirmed')->whereHas('transaction', fn ($query) => $query->where('payment_status', 'paid'))->count(), 'resource' => 'orders', 'query' => ['tab' => 'booking']],

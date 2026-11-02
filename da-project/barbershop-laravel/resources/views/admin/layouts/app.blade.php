@@ -106,6 +106,28 @@
         let mutationRunning = false;
         let sortRunning = false;
 
+        const replaceLiveRegion = (currentRegion, freshRegion) => {
+            const next = document.importNode(freshRegion, true);
+            const chartStates = [...currentRegion.querySelectorAll('[data-activity-chart]')].map((chart) => ({
+                id: chart.dataset.activityChart,
+                open: chart.querySelector('details')?.open ?? false,
+                scroll: chart.querySelector('.activity-chart__viewport')?.scrollLeft ?? 0,
+                tableScroll: chart.querySelector('.activity-chart__data')?.scrollTop ?? 0,
+            }));
+            currentRegion.replaceWith(next);
+            chartStates.forEach((state) => {
+                const chart = [...next.querySelectorAll('[data-activity-chart]')]
+                    .find((element) => element.dataset.activityChart === state.id);
+                if (!chart) return;
+                const details = chart.querySelector('details');
+                const viewport = chart.querySelector('.activity-chart__viewport');
+                const table = chart.querySelector('.activity-chart__data');
+                if (details) details.open = state.open;
+                if (viewport) viewport.scrollLeft = state.scroll;
+                if (table) table.scrollTop = state.tableScroll;
+            });
+        };
+
         document.addEventListener('click', async (event) => {
             const link = event.target.closest('[data-admin-sort]');
             if (!link) return;
@@ -145,7 +167,7 @@
                     .find((region) => region.dataset.liveRegion === regionName);
                 if (!freshRegion) throw new Error('Tabel terbaru tidak ditemukan.');
 
-                currentRegion.replaceWith(document.importNode(freshRegion, true));
+                replaceLiveRegion(currentRegion, freshRegion);
                 window.history.replaceState({}, '', link.href);
                 document.dispatchEvent(new CustomEvent('admin:live-updated'));
             } catch (_) {
@@ -264,8 +286,8 @@
                     const name = region.dataset.liveRegion;
                     const freshRegion = [...freshDocument.querySelectorAll('[data-live-region]')]
                         .find((candidate) => candidate.dataset.liveRegion === name);
-                    if (freshRegion && region.isConnected) {
-                        region.replaceWith(document.importNode(freshRegion, true));
+                    if (freshRegion && region.isConnected && !region.contains(document.activeElement)) {
+                        replaceLiveRegion(region, freshRegion);
                     }
                 });
 

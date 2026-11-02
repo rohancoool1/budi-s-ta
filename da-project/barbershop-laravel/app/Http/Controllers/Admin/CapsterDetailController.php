@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Barber;
 use App\Models\OrderItem;
+use App\Services\ActivityChartService;
 use Illuminate\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -12,7 +13,7 @@ use Illuminate\Validation\Rule;
 
 class CapsterDetailController extends Controller
 {
-    public function __invoke(Request $request, Barber $barber): View
+    public function __invoke(Request $request, Barber $barber, ActivityChartService $charts): View
     {
         $filters = $request->validate([
             'period' => ['nullable', Rule::in(['day', 'month', 'year'])],
@@ -44,13 +45,14 @@ class CapsterDetailController extends Controller
             ->where('order_items.barber_id', $barber->id)
             ->where('order_items.item_type', 'service');
 
-        $dateColumn = 'COALESCE(orders.service_starts_at, bookings.starts_at, orders.created_at)';
+        $dateColumn = ActivityChartService::SERVICE_DATE;
         if ($start) {
             $services->whereRaw($dateColumn.' >= ? AND '.$dateColumn.' < ?', [
                 $start->toDateTimeString(), $end->toDateTimeString(),
             ]);
         }
         $completed = (clone $services)->where('orders.status', 'completed');
+        $serviceChart = $charts->capster($completed, $start, $end, $period);
         $summary = [
             'completed' => (int) (clone $completed)->sum('order_items.quantity'),
             'pending' => (int) (clone $services)->where('orders.status', 'pending')->sum('order_items.quantity'),
@@ -83,6 +85,6 @@ class CapsterDetailController extends Controller
             ->orderBy('order_items.id', $direction)->paginate(15)
             ->appends([...$filters, 'sort' => $sort, 'direction' => $direction]);
 
-        return view('admin.capsters.show', compact('barber', 'summary', 'serviceTotals', 'history', 'filters', 'periodLabel', 'sort', 'direction'));
+        return view('admin.capsters.show', compact('barber', 'summary', 'serviceTotals', 'history', 'filters', 'periodLabel', 'sort', 'direction', 'serviceChart'));
     }
 }

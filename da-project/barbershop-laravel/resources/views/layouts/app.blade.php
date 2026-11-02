@@ -43,7 +43,7 @@
     @endphp
 
     <header class="sticky top-0 z-40 border-b border-ink/20 bg-paper/95 backdrop-blur">
-        <div class="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-5 md:px-[5vw]">
+        <div class="grid h-[76px] grid-cols-[minmax(0,1fr)_auto] items-center px-5 md:px-[5vw] lg:grid-cols-[1fr_auto_1fr]" data-site-header>
             <a href="{{ route('home') }}" class="flex w-max items-center gap-3" aria-label="Beranda HOMCUTS">
                 <img class="size-12 object-contain" src="{{ asset('homcuts-logo-transparent.png') }}" alt="Logo HOMCUTS">
                 <span class="hidden text-xs font-black tracking-[.18em] sm:block">HOMCUTS</span>
