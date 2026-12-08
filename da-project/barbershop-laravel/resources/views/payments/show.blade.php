@@ -94,7 +94,9 @@
                 <div id="payment-finished" class="{{ $payment->status === 'pending' ? 'hidden' : '' }} mt-8">
                     <div id="payment-result-icon" class="grid size-16 place-items-center rounded-full {{ $payment->order->payment_status === 'paid' ? 'bg-sage' : 'bg-orange/15 text-orange' }} font-display text-3xl">{{ in_array($payment->order->payment_status, ['partial', 'paid'], true) ? '✓' : '!' }}</div>
                     <p id="payment-result-message" class="mt-5 text-sm leading-7 text-muted">
-                        @if ($payment->order->payment_status === 'partial' && $isBooking)
+                        @if ($isBooking && $payment->order->booking?->status === 'cancelled')
+                            Booking telah dibatalkan. Mohon hubungi admin untuk informasi lebih lanjut.
+                        @elseif ($payment->order->payment_status === 'partial' && $isBooking)
                             DP 50% sudah diterima dan jadwal telah dikunci. Sisa Rp {{ number_format($payment->order->remaining_amount, 0, ',', '.') }} dibayar di kasir sebelum layanan diselesaikan.
                         @elseif ($payment->order->payment_status === 'paid' && $isBooking)
                             Booking sudah aktif. Datang sesuai jadwal yang tercantum.

@@ -95,6 +95,7 @@ class BarbershopSeeder extends Seeder
             ['key' => 'tiktok_url', 'value' => 'https://www.tiktok.com/@homcuts', 'group' => 'social'],
             ['key' => 'hours_closed', 'value' => 'Senin tutup', 'group' => 'hours'],
             ['key' => 'service_duration_minutes', 'value' => '45', 'group' => 'operations'],
+            ['key' => 'no_show_grace_minutes', 'value' => '30', 'group' => 'operations'],
             ['key' => 'store_open_time', 'value' => '07:00', 'group' => 'operations'],
             ['key' => 'store_close_time', 'value' => '22:00', 'group' => 'operations'],
             ['key' => 'storefront_image', 'value' => 'homcuts-storefront.png', 'group' => 'media'],

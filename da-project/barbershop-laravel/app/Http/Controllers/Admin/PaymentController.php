@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -121,5 +123,77 @@ class PaymentController extends Controller
         }
 
         return back()->with('success', "Transaksi #{$order->id} berhasil diselesaikan.");
+    }
+
+    public function cancelBooking(Request $request, Order $order): RedirectResponse
+    {
+        $request->validate([
+            'refund_confirmed' => ['nullable', 'accepted'],
+        ]);
+
+        $booking = DB::transaction(function () use ($order, $request) {
+            $snapshot = Order::query()->select(['id', 'booking_id'])->whereKey($order->id)->firstOrFail();
+            $booking = $snapshot->booking_id
+                ? Booking::query()->whereKey($snapshot->booking_id)->lockForUpdate()->first()
+                : null;
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! $booking
+                || $lockedOrder->booking_id !== $booking->id
+                || $lockedOrder->status === 'cancelled'
+                || in_array($booking->status, ['completed', 'cancelled'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya booking yang masih aktif dapat dibatalkan.',
+                ]);
+            }
+
+            if (in_array($lockedOrder->payment_status, ['partial', 'paid'], true) && ! $request->boolean('refund_confirmed')) {
+                throw ValidationException::withMessages([
+                    'refund_confirmed' => 'Refund harus diberikan sebelum booking yang sudah DP atau lunas dibatalkan.',
+                ]);
+            }
+
+            if (in_array($lockedOrder->payment_status, ['partial', 'paid'], true)) {
+                $paidPayments = Payment::query()
+                    ->where('order_id', $lockedOrder->id)
+                    ->where('status', 'paid')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($paidPayments->isEmpty()) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Pembayaran yang dapat dikembalikan tidak ditemukan.',
+                    ]);
+                }
+
+                $refundedAt = now()->toIso8601String();
+                foreach ($paidPayments as $payment) {
+                    $payment->update([
+                        'status' => 'refunded',
+                        'metadata' => [...($payment->metadata ?? []), 'refunded_at' => $refundedAt, 'refunded_by' => $request->user()->id],
+                    ]);
+                }
+
+                $reason = 'Refund manual booking telah diberikan dan dikonfirmasi admin sebelum pembatalan.';
+                $notes = trim(implode("\n", array_filter([$lockedOrder->notes, $reason])));
+                $lockedOrder->update([
+                    'payment_status' => 'refunded',
+                    'notes' => $notes,
+                ]);
+            }
+
+            if (! in_array($lockedOrder->payment_status, ['unpaid', 'partial', 'paid', 'refunded'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Status pembayaran booking tidak mendukung pembatalan.',
+                ]);
+            }
+
+            $this->payments->cancelOrder($lockedOrder, 'Booking dan antrean dibatalkan oleh admin.');
+
+            return $booking;
+        }, 3);
+
+        return to_route('admin.resources.edit', ['resource' => 'bookings', 'record' => $booking])
+            ->with('success', 'Booking dan nomor antrean berhasil dibatalkan. Pelanggan akan diminta menghubungi admin.');
     }
 }

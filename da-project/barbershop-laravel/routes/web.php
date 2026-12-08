@@ -36,6 +36,7 @@ Route::prefix('admin')->group(function (): void {
         Route::post('/orders/{order}/confirm-cash', [AdminPaymentController::class, 'confirmCash'])->name('orders.confirm-cash');
         Route::post('/orders/{order}/confirm-deposit', [AdminPaymentController::class, 'confirmDeposit'])->name('orders.confirm-deposit');
         Route::post('/orders/{order}/complete', [AdminPaymentController::class, 'complete'])->name('orders.complete');
+        Route::post('/orders/{order}/cancel-booking', [AdminPaymentController::class, 'cancelBooking'])->name('orders.cancel-booking');
         Route::get('/bookings/check-availability', [AdminResourceController::class, 'bookingAvailability'])->name('bookings.availability');
 
         Route::get('/capsters/{barber}/detail', \App\Http\Controllers\Admin\CapsterDetailController::class)

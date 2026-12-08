@@ -67,6 +67,12 @@
     @endif
 
     @if ($resource === 'bookings' && $record && $record->transaction)
+        @if (\App\Support\NoShowPolicy::isOverdue($record))
+            <section class="mb-6 border border-orange/50 bg-orange/10 p-5 text-orange" role="alert">
+                <p class="text-[8px] font-black uppercase tracking-[.13em]">Pelanggan melewati batas tunggu</p>
+                <p class="mt-2 text-sm font-bold">Waktu tunggu sudah lewat. Tindak lanjuti status booking ini; jika pelanggan tidak datang, gunakan tombol pembatalan di bawah.</p>
+            </section>
+        @endif
         <section class="mb-6 grid gap-px border border-ink/15 bg-ink/15 sm:grid-cols-2 xl:grid-cols-5">
             <div class="bg-paper p-5"><p class="text-[8px] font-black uppercase tracking-[.13em] text-muted">Nomor antrean</p><p class="mt-2 font-display text-4xl text-orange">{{ $record->transaction->queue_code ?: '—' }}</p><p class="mt-1 text-[9px] text-muted">{{ $record->transaction->queue_date?->translatedFormat('d M Y') }}</p></div>
             <div class="bg-paper p-5"><p class="text-[8px] font-black uppercase tracking-[.13em] text-muted">Capster</p><p class="mt-2 text-sm font-bold">{{ $record->barber?->name ?: $record->artist_id }}</p></div>
@@ -74,6 +80,28 @@
             <div class="bg-paper p-5"><p class="text-[8px] font-black uppercase tracking-[.13em] text-muted">Status booking</p><p class="mt-2"><span data-live-booking="{{ $record->id }}" class="inline-flex border px-2 py-1 text-[8px] font-black uppercase tracking-[.1em] {{ in_array($record->status, ['deposit', 'confirmed', 'completed'], true) ? 'border-green-600/40 bg-green-50 text-green-700' : 'border-orange/40 bg-orange/10 text-orange' }}">{{ $record->workflow_label }}</span></p></div>
             <div class="bg-paper p-5"><p class="text-[8px] font-black uppercase tracking-[.13em] text-muted">Transaksi terkait</p><a class="mt-2 inline-block text-sm font-bold underline" href="{{ route('admin.resources.edit', ['resource' => 'orders', 'record' => $record->transaction]) }}">#{{ str_pad($record->transaction->id, 5, '0', STR_PAD_LEFT) }} →</a></div>
         </section>
+        @if (! in_array($record->status, ['completed', 'cancelled'], true))
+            <section class="mb-6 border border-red-300 bg-red-50 p-5">
+                <p class="text-[8px] font-black uppercase tracking-[.13em] text-red-800">Batalkan booking / antrean</p>
+                @if (in_array($record->transaction->payment_status, ['partial', 'paid'], true))
+                    <p class="mt-2 text-xs leading-5 text-red-900">Refund harus sudah diberikan sebelum pembatalan. Centang konfirmasi refund, lalu tekan tombol batalkan.</p>
+                @elseif ($record->transaction->payment_status === 'refunded')
+                    <p class="mt-2 text-xs leading-5 text-red-900">Refund sudah tercatat. Booking dapat dibatalkan.</p>
+                @else
+                    <p class="mt-2 text-xs leading-5 text-red-900">Booking belum menerima pembayaran dan dapat langsung dibatalkan.</p>
+                @endif
+                <form method="POST" action="{{ route('admin.orders.cancel-booking', $record->transaction) }}" class="mt-4" onsubmit="return confirm('Batalkan booking dan nomor antrean ini? Pelanggan akan diminta menghubungi admin.')">
+                    @csrf
+                    @if (in_array($record->transaction->payment_status, ['partial', 'paid'], true))
+                        <label class="flex items-start gap-3 text-[10px] leading-5 text-red-900">
+                            <input class="mt-1 size-4 accent-orange" type="checkbox" name="refund_confirmed" value="1" required>
+                            Saya sudah mengembalikan seluruh pembayaran yang diterima kepada pelanggan.
+                        </label>
+                    @endif
+                    <button class="mt-3 border border-red-800 bg-red-800 px-4 py-3 text-[8px] font-black uppercase tracking-[.1em] text-white" type="submit">Batalkan booking / antrean</button>
+                </form>
+            </section>
+        @endif
         @if ($record->transaction->payment_status !== 'paid' && $record->transaction->payment_method === 'cash' && $record->transaction->status !== 'cancelled' && $record->transaction->latestPayment?->status === 'pending')
             <section class="mb-6 flex flex-col justify-between gap-4 border border-orange/40 bg-orange/10 p-5 sm:flex-row sm:items-center">
                 <div><p class="text-[8px] font-black uppercase tracking-[.13em] text-orange">{{ $record->transaction->payment_status === 'partial' ? 'Sudah DP 50%' : 'Menunggu pembayaran' }}</p><p class="mt-2 text-sm font-bold">{{ $record->transaction->payment_status === 'partial' ? 'Jadwal sudah terkunci. Sisa pembayaran Rp '.number_format($record->transaction->remaining_amount, 0, ',', '.').'.' : 'DP mengunci jadwal; pelunasan dapat dilakukan langsung.' }}</p></div>
@@ -104,6 +132,7 @@
                     $settingValueLabel = match ($settingKey) {
                         'service_duration_minutes' => 'Durasi layanan global (menit)',
                         'payment_expiry_minutes' => 'Batas pembayaran booking & produk (menit)',
+                        'no_show_grace_minutes' => 'Toleransi keterlambatan pelanggan (menit)',
                         'store_open_time' => 'Jam buka toko',
                         'store_close_time' => 'Jam tutup toko',
                         default => null,
@@ -178,6 +207,9 @@
                         @endif
                         @if ($resource === 'settings' && $settingKey === 'payment_expiry_minutes' && $field['name'] === 'value')
                             <p class="mt-2 text-[9px] leading-4 text-muted">Berlaku sama untuk booking dan pesanan produk baru. Masukkan 5–1.440 menit.</p>
+                        @endif
+                        @if ($resource === 'settings' && $settingKey === 'no_show_grace_minutes' && $field['name'] === 'value')
+                            <p class="mt-2 text-[9px] leading-4 text-muted">Admin akan diberi notifikasi setelah waktu kunjungan booking terlewati selama durasi ini. Masukkan 5–1.440 menit.</p>
                         @endif
                         @if ($resource === 'settings' && $isOperatingTimeSetting && $field['name'] === 'value')
                             <p class="mt-2 text-[9px] leading-4 text-muted">Gunakan waktu 24 jam. Berlaku untuk booking pelanggan, booking admin, dan transaksi layanan POS.</p>

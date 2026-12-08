@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\ActivityChartService;
+use App\Support\NoShowPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,20 @@ class DashboardController extends Controller
             'period' => $validated['chart_period'] ?? 'month',
         ];
         $activityCharts = $charts->dashboard($chartFilters['date'], $chartFilters['period']);
+
+        $overdueBookingQuery = Booking::query()
+            ->whereIn('status', ['deposit', 'confirmed'])
+            ->whereNotNull('starts_at')
+            ->where('starts_at', '<=', now()->subMinutes(NoShowPolicy::graceMinutes()))
+            ->whereHas('orders', fn ($query) => $query
+                ->whereIn('payment_status', ['partial', 'paid'])
+                ->where('status', '!=', 'cancelled'));
+        $overdueBookingCount = (clone $overdueBookingQuery)->count();
+        $overdueBookings = (clone $overdueBookingQuery)
+            ->with(['service', 'barber', 'transaction'])
+            ->orderBy('starts_at')
+            ->limit(10)
+            ->get();
 
         $recentOrders = Order::with(['booking.barber', 'items.barber', 'latestPayment'])
             ->where('status', '!=', 'cancelled')
@@ -81,6 +96,8 @@ class DashboardController extends Controller
         return view('admin.dashboard', [
             'chartFilters' => $chartFilters,
             'activityCharts' => $activityCharts,
+            'overdueBookingCount' => $overdueBookingCount,
+            'overdueBookings' => $overdueBookings,
             'metrics' => [
                 ['label' => 'Booking menunggu pembayaran', 'value' => Booking::where('status', 'pending')->whereHas('transaction', fn ($query) => $query->where('payment_status', 'unpaid')->where('status', '!=', 'cancelled'))->count(), 'resource' => 'orders', 'query' => ['tab' => 'booking']],
                 ['label' => 'Booking aktif / lunas', 'value' => Booking::where('status', 'confirmed')->whereHas('transaction', fn ($query) => $query->where('payment_status', 'paid'))->count(), 'resource' => 'orders', 'query' => ['tab' => 'booking']],

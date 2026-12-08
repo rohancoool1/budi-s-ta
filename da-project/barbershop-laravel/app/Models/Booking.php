@@ -23,6 +23,7 @@ class Booking extends Model
         'duration_minutes',
         'hold_expires_at',
         'schedule_changed_at',
+        'no_show_notified_at',
         'name',
         'phone',
         'status',
@@ -37,6 +38,7 @@ class Booking extends Model
             'ends_at' => 'datetime',
             'hold_expires_at' => 'datetime',
             'schedule_changed_at' => 'datetime',
+            'no_show_notified_at' => 'datetime',
             'duration_minutes' => 'integer',
         ];
     }

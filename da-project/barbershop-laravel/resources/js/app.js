@@ -449,6 +449,8 @@ document.addEventListener('DOMContentLoaded', () => {
             badge.textContent = label;
             const fullyPaid = result.payment_status === 'paid';
             const depositPaid = result.payment_status === 'partial';
+            const bookingCancelled = paymentScreen.dataset.isBooking === 'true'
+                && result.booking?.status === 'cancelled';
             const paymentFinished = result.status !== 'pending';
             badge.classList.toggle('border-green-600/40', fullyPaid);
             badge.classList.toggle('bg-green-50', fullyPaid);
@@ -463,7 +465,9 @@ document.addEventListener('DOMContentLoaded', () => {
             resultIcon.classList.toggle('bg-orange/15', !fullyPaid);
             resultIcon.classList.toggle('text-orange', !fullyPaid);
 
-            if (depositPaid && paymentScreen.dataset.isBooking === 'true') {
+            if (bookingCancelled) {
+                resultMessage.textContent = 'Booking telah dibatalkan. Mohon hubungi admin untuk informasi lebih lanjut.';
+            } else if (depositPaid && paymentScreen.dataset.isBooking === 'true') {
                 resultMessage.textContent = `DP 50% sudah diterima. Jadwal Anda telah dikunci. Sisa pembayaran ${money.format(result.remaining_amount || 0)} dibayar di kasir sebelum layanan diselesaikan.`;
             } else if (fullyPaid && paymentScreen.dataset.isBooking === 'true') {
                 resultMessage.textContent = 'Pembayaran sudah dikonfirmasi kasir. Booking Anda aktif dan jadwal telah diamankan.';

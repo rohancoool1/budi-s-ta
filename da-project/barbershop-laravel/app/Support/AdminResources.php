@@ -286,7 +286,7 @@ class AdminResources
                 'label' => 'Pengaturan situs',
                 'short_label' => 'Pengaturan',
                 'singular' => 'pengaturan',
-                'description' => 'Kelola informasi kontak, jam buka, durasi layanan, batas pembayaran, dan konten situs yang dapat digunakan ulang.',
+                'description' => 'Kelola informasi kontak, jam buka, durasi layanan, batas pembayaran, toleransi keterlambatan booking, dan konten situs.',
                 'model' => SiteSetting::class,
                 'table' => 'site_settings',
                 'search' => ['key', 'value', 'group'],

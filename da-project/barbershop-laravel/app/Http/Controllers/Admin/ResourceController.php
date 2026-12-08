@@ -13,6 +13,7 @@ use App\Services\PaymentService;
 use App\Support\AdminResources;
 use App\Support\ServiceSchedule;
 use App\Support\PaymentPolicy;
+use App\Support\NoShowPolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -408,6 +409,18 @@ class ResourceController extends Controller
             $data['value'] = (string) $minutes;
         }
 
+        if ($settingKey === 'no_show_grace_minutes') {
+            $minutes = filter_var($data['value'] ?? null, FILTER_VALIDATE_INT);
+
+            if ($minutes === false || $minutes < NoShowPolicy::MIN_GRACE_MINUTES || $minutes > NoShowPolicy::MAX_GRACE_MINUTES) {
+                throw ValidationException::withMessages([
+                    'value' => 'Toleransi keterlambatan harus berupa angka antara '.NoShowPolicy::MIN_GRACE_MINUTES.'–'.NoShowPolicy::MAX_GRACE_MINUTES.' menit.',
+                ]);
+            }
+
+            $data['value'] = (string) $minutes;
+        }
+
         if (in_array($settingKey, ['store_open_time', 'store_close_time'], true)) {
             $time = (string) ($data['value'] ?? '');
 
@@ -591,6 +604,7 @@ class ResourceController extends Controller
             }
             if ($wasExisting && $scheduleChanged) {
                 $booking->schedule_changed_at = now();
+                $booking->no_show_notified_at = null;
             }
             $booking->save();
             $order = $this->bookingTransactions->syncBooking($booking, 'cash', $request->user());

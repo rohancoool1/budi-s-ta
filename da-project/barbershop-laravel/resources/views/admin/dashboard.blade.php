@@ -12,6 +12,32 @@
         <p class="text-[9px] font-black uppercase tracking-[.13em] text-muted">{{ now()->translatedFormat('l, d F Y') }}</p>
     </div>
 
+    <div data-live-region="dashboard-no-show-alert">
+    @if ($overdueBookings->isNotEmpty())
+        <section class="mb-8 border-2 border-orange bg-orange/10" role="alert">
+            <div class="flex flex-col justify-between gap-3 border-b border-orange/30 p-5 sm:flex-row sm:items-center">
+                <div>
+                    <p class="text-[9px] font-black uppercase tracking-[.15em] text-orange">Perlu tindak lanjut · {{ $overdueBookingCount }} booking</p>
+                    <h2 class="mt-1 font-display text-2xl">Waktu toleransi booking sudah lewat</h2>
+                    <p class="mt-2 text-xs leading-5 text-muted">Perbarui status: tandai selesai jika layanan sudah dilakukan. Jika pelanggan tidak datang, hubungi pelanggan lalu batalkan booking. Booking yang sudah DP atau lunas harus direfund terlebih dahulu.</p>
+                </div>
+                <a class="shrink-0 border border-ink bg-ink px-4 py-3 text-center text-[8px] font-black uppercase tracking-[.1em] text-white" href="{{ route('admin.resources.index', ['resource' => 'orders', 'tab' => 'booking']) }}">Kelola booking →</a>
+            </div>
+            <div class="divide-y divide-orange/20 md:grid md:grid-cols-2 md:divide-y-0">
+                @foreach ($overdueBookings as $booking)
+                    <a href="{{ route('admin.resources.edit', ['resource' => 'bookings', 'record' => $booking]) }}" class="flex items-center justify-between gap-4 border-b border-orange/20 p-5 hover:bg-orange/10 md:odd:border-r">
+                        <div>
+                            <p class="text-sm font-bold">{{ $booking->name }}</p>
+                            <p class="mt-1 text-[10px] text-muted">{{ $booking->starts_at?->translatedFormat('d M Y, H:i') }} · {{ $booking->service?->name ?? $booking->service_id }} · {{ $booking->barber?->name ?? $booking->artist_id }}</p>
+                        </div>
+                        <span class="shrink-0 border border-orange/40 bg-paper px-2 py-1 text-[8px] font-black uppercase tracking-[.1em] text-orange">{{ $booking->workflow_label }} · Tindak lanjuti</span>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+    @endif
+    </div>
+
     <section data-live-region="dashboard-metrics" class="grid gap-px border border-ink/15 bg-ink/15 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($metrics as $metric)
             <a href="{{ route('admin.resources.index', array_merge(['resource' => $metric['resource']], $metric['query'] ?? [])) }}" class="group bg-paper p-6 transition hover:bg-cream">
