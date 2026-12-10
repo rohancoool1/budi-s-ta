@@ -18,7 +18,7 @@
 
     <section class="grid gap-12 px-6 py-20 md:px-[6vw] lg:grid-cols-[1.25fr_.75fr] lg:py-24">
         <div class="border border-ink bg-paper shadow-[10px_10px_0_#9faa8d]">
-            <form action="{{ route('bookings.store') }}" method="POST" class="p-5 md:p-8" data-booking-form data-availability-url="{{ route('bookings.availability') }}" data-service-duration="{{ $serviceDurationMinutes }}" data-open-time="{{ $storeOpenTime }}" data-close-time="{{ $storeCloseTime }}" data-latest-time="{{ $latestBookingTime }}">
+            <form action="{{ route('bookings.store') }}" method="POST" class="p-5 md:p-8" data-booking-form data-availability-url="{{ route('bookings.availability') }}" data-unavailable-times-url="{{ route('bookings.unavailable-times') }}" data-service-duration="{{ $serviceDurationMinutes }}" data-open-time="{{ $storeOpenTime }}" data-close-time="{{ $storeCloseTime }}" data-latest-time="{{ $latestBookingTime }}">
                 @csrf
                 <input id="booking-type" type="hidden" name="booking_type" value="{{ $initialMode }}">
                 <div class="-mx-5 -mt-5 mb-7 grid grid-cols-2 border-b border-ink md:-mx-8 md:-mt-8" role="tablist" aria-label="Jenis booking">

@@ -131,6 +131,80 @@ document.addEventListener('DOMContentLoaded', () => {
     let availabilityTimer;
     let availabilityRequest;
 
+    const appendUnavailableSlotsTooltip = async (message, params, signal) => {
+        const isConflict = message.includes('Slot ini sudah digunakan') || message.includes('Semua capster sudah terisi');
+        if (!isConflict || !bookingForm.dataset.unavailableTimesUrl) return;
+
+        const slotParams = new URLSearchParams({
+            booking_type: params.get('booking_type') || 'service',
+            appointment_date: params.get('appointment_date') || '',
+        });
+        if (params.has('artist_id')) slotParams.set('artist_id', params.get('artist_id'));
+
+        try {
+            const response = await fetch(`${bookingForm.dataset.unavailableTimesUrl}?${slotParams}`, {
+                headers: { Accept: 'application/json' },
+                signal,
+            });
+            if (!response.ok) return;
+            const result = await response.json();
+            const slots = Array.isArray(result.slots) ? result.slots : [];
+            const wrapper = document.createElement('span');
+            wrapper.className = 'relative mt-2 inline-block';
+
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'rounded border border-red-300 bg-white px-2 py-1 text-[10px] font-bold text-red-800 underline decoration-dotted underline-offset-2';
+            trigger.textContent = 'Lihat slot waktu terpakai ⓘ';
+            trigger.setAttribute('aria-expanded', 'false');
+
+            const tooltip = document.createElement('div');
+            tooltip.className = 'absolute left-0 top-full z-30 mt-2 max-h-64 min-w-64 max-w-[min(22rem,calc(100vw-3rem))] overflow-y-auto border border-ink bg-paper p-3 text-[10px] leading-5 text-ink shadow-[4px_4px_0_#9faa8d]';
+            tooltip.setAttribute('role', 'tooltip');
+            tooltip.hidden = true;
+
+            const tooltipTitle = document.createElement('p');
+            tooltipTitle.className = 'mb-2 font-bold';
+            tooltipTitle.textContent = `Jam terpakai pada ${params.get('appointment_date')}:`;
+            tooltip.append(tooltipTitle);
+
+            if (slots.length) {
+                const list = document.createElement('ul');
+                list.className = 'space-y-1';
+                slots.forEach((slot) => {
+                    const item = document.createElement('li');
+                    item.textContent = `${slot.barber}: ${slot.starts_at}–${slot.ends_at}`;
+                    list.append(item);
+                });
+                tooltip.append(list);
+            } else {
+                const empty = document.createElement('p');
+                empty.textContent = 'Tidak ada slot terpakai yang tercatat saat ini. Ketersediaan mungkin baru berubah; coba periksa ulang.';
+                tooltip.append(empty);
+            }
+
+            let pinnedOpen = false;
+            const setTooltipOpen = (open) => {
+                tooltip.hidden = !open;
+                trigger.setAttribute('aria-expanded', String(open));
+            };
+            wrapper.addEventListener('mouseenter', () => setTooltipOpen(true));
+            wrapper.addEventListener('mouseleave', () => {
+                if (!pinnedOpen) setTooltipOpen(false);
+            });
+            wrapper.addEventListener('focusin', () => setTooltipOpen(true));
+            trigger.addEventListener('click', () => {
+                pinnedOpen = !pinnedOpen;
+                setTooltipOpen(pinnedOpen);
+            });
+
+            wrapper.append(trigger, tooltip);
+            availabilityBox.append(wrapper);
+        } catch (error) {
+            if (error.name !== 'AbortError') return;
+        }
+    };
+
     const updateBookingTimeLimit = () => {
         if (!bookingForm || !bookingTime) return;
         const duration = Number(bookingForm.dataset.serviceDuration || 45);
@@ -181,8 +255,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!response.ok) {
                     const message = Object.values(result.errors || {}).flat()[0] || result.message || 'Slot tidak tersedia.';
                     availabilityBox.className = 'mt-4 border border-red-300 bg-red-50 px-3 py-3 text-xs text-red-800';
-                    availabilityBox.textContent = message;
+                    availabilityBox.replaceChildren();
+                    const messageText = document.createElement('p');
+                    messageText.textContent = message;
+                    availabilityBox.append(messageText);
                     submit.disabled = true;
+                    await appendUnavailableSlotsTooltip(message, params, availabilityRequest.signal);
                     return;
                 }
 

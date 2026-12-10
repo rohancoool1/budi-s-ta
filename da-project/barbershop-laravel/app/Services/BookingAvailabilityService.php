@@ -171,4 +171,42 @@ class BookingAvailabilityService
 
         return $query->first() !== null;
     }
+
+    /**
+     * @return array<int, array{barber: string, starts_at: string, ends_at: string}>
+     */
+    public function unavailableSlots(string $date, ?string $barberSlug = null): array
+    {
+        return Order::query()
+            ->with(['items' => fn ($query) => $query->where('item_type', 'service')->with('barber')])
+            ->whereIn('transaction_type', ['service', 'mixed'])
+            ->where('status', '!=', 'cancelled')
+            ->where(function ($query): void {
+                $query->whereNull('booking_id')
+                    ->orWhereIn('payment_status', ['partial', 'paid']);
+            })
+            ->whereDate('service_starts_at', $date)
+            ->whereNotNull('service_ends_at')
+            ->whereHas('items', fn ($query) => $query
+                ->where('item_type', 'service')
+                ->when($barberSlug, fn ($query) => $query->whereHas('barber', fn ($barberQuery) => $barberQuery->where('slug', $barberSlug))))
+            ->orderBy('service_starts_at')
+            ->get()
+            ->map(function (Order $order): ?array {
+                $item = $order->items->first();
+
+                if (! $item || ! $order->service_starts_at || ! $order->service_ends_at) {
+                    return null;
+                }
+
+                return [
+                    'barber' => $item->barber?->name ?? 'Capster',
+                    'starts_at' => $order->service_starts_at->format('H:i'),
+                    'ends_at' => $order->service_ends_at->format('H:i'),
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+    }
 }
