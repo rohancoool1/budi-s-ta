@@ -124,6 +124,19 @@ class CustomerVerificationTest extends TestCase
         $this->assertNull(session()->getOldInput('email_code'));
     }
 
+    public function test_malformed_otp_is_rejected_without_counting_a_verification_attempt(): void
+    {
+        $customer = $this->registerCustomer();
+
+        foreach (['abc123', '12345', '1234567', '１２３４５６'] as $code) {
+            $this->verifyCode('email', $code)->assertSessionHasErrors('email_code');
+        }
+
+        $record = CustomerVerificationCode::where('channel', 'email')->firstOrFail();
+        $this->assertSame(0, $record->attempts);
+        $this->assertNull($customer->fresh()->email_verified_at);
+    }
+
     public function test_expired_and_consumed_codes_cannot_be_used(): void
     {
         $customer = $this->registerCustomer();
