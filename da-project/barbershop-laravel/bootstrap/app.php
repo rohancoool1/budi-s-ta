@@ -14,6 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        if (config('deployment.trust_proxies')) {
+            $middleware->trustProxies(at: '*');
+        }
+
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
             'customer.contacts.verified' => EnsureCustomerContactsVerified::class,

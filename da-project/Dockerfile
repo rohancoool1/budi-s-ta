@@ -29,6 +29,9 @@ RUN npm run build && rm -f public/hot
 
 FROM php-base AS runtime
 WORKDIR /var/www/html
+COPY docker/php/preflight.php /opt/homcuts/preflight.php
+COPY docker/php/entrypoint.sh /usr/local/bin/homcuts-entrypoint
+RUN chmod 755 /usr/local/bin/homcuts-entrypoint
 COPY --chown=www-data:www-data barbershop-laravel ./
 COPY --from=vendor --chown=www-data:www-data /app/vendor ./vendor
 COPY --from=assets --chown=www-data:www-data /app/public/build ./public/build
@@ -41,6 +44,7 @@ RUN mkdir -p storage/app/private storage/app/public storage/framework/cache/data
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod 755 storage storage/app storage/app/public
 USER www-data
+ENTRYPOINT ["/usr/local/bin/homcuts-entrypoint"]
 EXPOSE 9000
 CMD ["php-fpm", "-F"]
 STOPSIGNAL SIGQUIT

@@ -2,7 +2,7 @@
 
 Paket ini dibuat dari `da-project.rar` yang Anda kirim terakhir. Kodenya sudah diubah agar Laravel berjalan dalam **mode production dengan Nginx + PHP-FPM 8.4 + MySQL 8.4**, dan dapat dibuka di **http://localhost:8000** pada laptop.
 
-Kerjakan langkah 1–8 berurutan. Semua perintah di bawah dijalankan manual di **Command Prompt (CMD) Windows**. Tidak ada skrip pemasangan yang harus dijalankan. Panduan ini berhenti di laptop; belum mengatur VPS/domain/HTTPS.
+Kerjakan langkah 1–8 berurutan. Semua perintah di bawah dijalankan manual di **Command Prompt (CMD) Windows**. Tidak ada skrip pemasangan yang harus dijalankan. Panduan ini untuk laptop; untuk domain publik, VPS, dan HTTPS lanjutkan ke [Modul publish VPS](PANDUAN_DEPLOY_VPS.md).
 
 ## 1. Ekstrak proyek dan buka Docker Desktop
 

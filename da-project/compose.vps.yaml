@@ -1,0 +1,33 @@
+name: homcuts-vps
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    env_file:
+      - .env
+    environment:
+      DOMAIN: ${DOMAIN:?Isi DOMAIN pada .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Isi ACME_EMAIL pada .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      nginx:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:
