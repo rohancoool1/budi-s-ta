@@ -2,6 +2,8 @@
 
 Panduan ini menyiapkan HOMCUTS pada Ubuntu 24.04 menggunakan Docker Compose, Nginx, PHP-FPM, MySQL, dan Caddy untuk HTTPS otomatis. Perintah dijalankan melalui SSH sebagai akun `ubuntu` yang memiliki akses `sudo`, kecuali disebutkan lain.
 
+Mode laptop dan VPS sengaja dipisahkan: `docker compose` saja memakai `APP_ENV=local` untuk akses HTTP lokal. Semua perintah deploy di panduan ini memakai `-f compose.yaml -f compose.vps.yaml`; overlay tersebut menetapkan `APP_ENV=production` untuk `web` dan `scheduler`. Gunakan `.env` VPS tersendiri dari `.env.vps.example`, bukan `.env` laptop.
+
 ## Arsitektur dan port
 
 - Caddy melayani HTTP/HTTPS publik pada TCP 80 dan 443, lalu meneruskan trafik ke Nginx. Caddy mengurus sertifikat dan pengalihan HTTP ke HTTPS.

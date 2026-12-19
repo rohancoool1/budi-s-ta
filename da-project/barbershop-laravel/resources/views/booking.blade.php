@@ -18,7 +18,7 @@
 
     <section class="grid gap-12 px-6 py-20 md:px-[6vw] lg:grid-cols-[1.25fr_.75fr] lg:py-24">
         <div class="border border-ink bg-paper shadow-[10px_10px_0_#9faa8d]">
-            <form action="{{ route('bookings.store') }}" method="POST" class="p-5 md:p-8" data-booking-form data-availability-url="{{ route('bookings.availability') }}" data-unavailable-times-url="{{ route('bookings.unavailable-times') }}" data-service-duration="{{ $serviceDurationMinutes }}" data-open-time="{{ $storeOpenTime }}" data-close-time="{{ $storeCloseTime }}" data-latest-time="{{ $latestBookingTime }}">
+            <form action="{{ route('bookings.store') }}" method="POST" class="p-5 md:p-8" data-booking-form data-minute-availability-url="{{ route('bookings.minute-availability') }}" data-service-duration="{{ $serviceDurationMinutes }}" data-open-time="{{ $storeOpenTime }}" data-close-time="{{ $storeCloseTime }}" data-latest-time="{{ $latestBookingTime }}">
                 @csrf
                 <input id="booking-type" type="hidden" name="booking_type" value="{{ $initialMode }}">
                 <div class="-mx-5 -mt-5 mb-7 grid grid-cols-2 border-b border-ink md:-mx-8 md:-mt-8" role="tablist" aria-label="Jenis booking">
@@ -50,7 +50,29 @@
 
                 <div class="mt-5 grid gap-4 sm:grid-cols-2">
                     <div><label class="field-label" for="appointment_date">Tanggal</label><input class="form-control mt-2" id="appointment_date" name="appointment_date" type="date" min="{{ now()->toDateString() }}" value="{{ old('appointment_date', now()->addDay()->toDateString()) }}" required></div>
-                    <div><label class="field-label" for="appointment_time">Pilih waktu (mulai {{ str_replace(':', '.', $storeOpenTime) }})</label><input class="form-control mt-2" id="appointment_time" name="appointment_time" type="time" min="{{ $storeOpenTime }}" max="{{ $latestBookingTime }}" step="60" lang="id-ID" value="{{ old('appointment_time', $storeOpenTime) }}" required><p id="booking-time-help" class="mt-2 text-[8px] leading-relaxed text-muted">Estimasi layanan {{ $serviceDurationMinutes }} menit. Slot berikutnya dapat dimulai tepat saat layanan sebelumnya selesai.</p></div>
+                    <div>
+                        <label class="field-label" for="booking-time-trigger">Pilih waktu (mulai {{ str_replace(':', '.', $storeOpenTime) }})</label>
+                        <input id="appointment_time" name="appointment_time" type="hidden" value="{{ old('appointment_time') }}">
+                        <div class="booking-time-picker mt-2" data-time-picker>
+                            <button class="form-control flex items-center justify-between text-left" id="booking-time-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="booking-time-panel" disabled>
+                                <span data-time-label>Pilih tanggal dan layanan terlebih dahulu</span><span aria-hidden="true">◷</span>
+                            </button>
+                            <div class="booking-time-panel hidden" id="booking-time-panel" role="dialog" aria-label="Pilih waktu booking">
+                                <p class="mb-3 text-[10px] text-muted">Pilih jam, lalu pilih menit. Waktu abu-abu tidak tersedia; arahkan kursor untuk melihat alasannya.</p>
+                                <div class="booking-time-columns">
+                                    <section class="booking-time-column">
+                                        <h3 class="booking-time-column-title">JAM</h3>
+                                        <div class="booking-time-hours" data-time-hours aria-label="Pilihan jam"></div>
+                                    </section>
+                                    <section class="booking-time-column">
+                                        <h3 class="booking-time-column-title">MENIT</h3>
+                                        <div class="booking-time-minutes" data-time-minutes aria-label="Pilihan menit"></div>
+                                    </section>
+                                </div>
+                            </div>
+                        </div>
+                        <p id="booking-time-help" class="mt-2 text-[8px] leading-relaxed text-muted">Estimasi layanan {{ $serviceDurationMinutes }} menit.</p>
+                    </div>
                 </div>
                 @if ($customer)
                     <div class="mt-5 border border-sage bg-sage/15 p-4 text-xs leading-relaxed">

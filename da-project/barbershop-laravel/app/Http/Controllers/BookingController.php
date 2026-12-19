@@ -123,6 +123,27 @@ class BookingController extends Controller
         ]);
     }
 
+    public function minuteAvailability(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'booking_type' => ['required', 'in:service,artist'],
+            'artist_id' => ['nullable', 'required_if:booking_type,artist', Rule::exists('barbers', 'slug')->where('is_active', true)],
+            'service_id' => ['required', Rule::exists('services', 'slug')->where('is_active', true)],
+            'appointment_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+        ]);
+
+        $this->payments->expireDuePayments();
+        $barberSlug = $data['booking_type'] === 'artist' ? ($data['artist_id'] ?? null) : null;
+
+        return response()->json([
+            'slots' => $this->availability->minuteAvailability(
+                $data['service_id'],
+                $data['appointment_date'],
+                $barberSlug,
+            ),
+        ]);
+    }
+
     public function unavailableTimes(Request $request): JsonResponse
     {
         $data = $request->validate([

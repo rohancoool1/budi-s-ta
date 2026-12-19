@@ -81,6 +81,7 @@ Route::view('/contact', 'contact')->name('contact');
 
 Route::post('/bookings', [BookingController::class, 'store'])->middleware(['throttle:10,1', 'customer.contacts.verified'])->name('bookings.store');
 Route::get('/bookings/availability', [BookingController::class, 'availability'])->middleware('throttle:120,1')->name('bookings.availability');
+Route::get('/bookings/minute-availability', [BookingController::class, 'minuteAvailability'])->middleware('throttle:60,1')->name('bookings.minute-availability');
 Route::get('/bookings/unavailable-times', [BookingController::class, 'unavailableTimes'])->middleware('throttle:120,1')->name('bookings.unavailable-times');
 Route::post('/orders', [OrderController::class, 'store'])->middleware(['throttle:10,1', 'customer.contacts.verified'])->name('orders.store');
 Route::post('/contact', [ContactController::class, 'store'])->name('contact.store');

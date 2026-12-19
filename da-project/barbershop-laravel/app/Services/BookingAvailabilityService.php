@@ -13,6 +13,123 @@ use Illuminate\Validation\ValidationException;
 class BookingAvailabilityService
 {
     /**
+     * Return each minute in the store's operating window with the reason it cannot be booked.
+     * @return array<int, array{time: string, available: bool, reason: ?string, barber: ?string, ends_at: ?string}>
+     */
+    public function minuteAvailability(string $serviceSlug, string $date, ?string $barberSlug = null): array
+    {
+        $service = Service::query()->where('slug', $serviceSlug)->where('is_active', true)->first();
+
+        if (! $service) {
+            throw ValidationException::withMessages(['service_id' => 'Layanan tidak tersedia.']);
+        }
+
+        $settings = ServiceSchedule::settings();
+        $duration = ServiceSchedule::durationMinutes($settings);
+        $opening = ServiceSchedule::openingTime($settings);
+        $closing = ServiceSchedule::closingTime($settings);
+        $openAt = CarbonImmutable::createFromFormat('Y-m-d H:i', $date.' '.$opening, config('app.timezone'));
+        $closeAt = CarbonImmutable::createFromFormat('Y-m-d H:i', $date.' '.$closing, config('app.timezone'));
+        $barbers = Barber::query()
+            ->where('is_active', true)
+            ->when($barberSlug, fn ($query) => $query->where('slug', $barberSlug))
+            ->orderBy('sort_order')
+            ->get();
+
+        $orders = Order::query()
+            ->with(['items' => fn ($query) => $query->where('item_type', 'service')->with('barber')])
+            ->whereIn('transaction_type', ['service', 'mixed'])
+            ->where('status', '!=', 'cancelled')
+            ->where(fn ($query) => $query->whereNull('booking_id')->orWhereIn('payment_status', ['partial', 'paid']))
+            ->whereDate('service_starts_at', $date)
+            ->whereNotNull('service_ends_at')
+            ->whereHas('items', fn ($query) => $query->where('item_type', 'service')
+                ->when($barberSlug, fn ($query) => $query->whereHas('barber', fn ($barberQuery) => $barberQuery->where('slug', $barberSlug))))
+            ->orderBy('service_starts_at')
+            ->get();
+
+        $busyByBarber = [];
+        foreach ($orders as $order) {
+            foreach ($order->items as $item) {
+                if ($item->item_type !== 'service' || ! $item->barber_id || ! $order->service_starts_at || ! $order->service_ends_at) {
+                    continue;
+                }
+
+                $busyByBarber[$item->barber_id][] = [
+                    'barber' => $item->barber?->name ?? 'Capster',
+                    'starts_at' => $order->service_starts_at,
+                    'ends_at' => $order->service_ends_at,
+                ];
+            }
+        }
+
+        $now = CarbonImmutable::now(config('app.timezone'));
+        $slots = [];
+
+        for ($startsAt = $openAt; $startsAt->lte($closeAt); $startsAt = $startsAt->addMinute()) {
+            $endsAt = $startsAt->addMinutes($duration);
+            $time = $startsAt->format('H:i');
+            $reason = null;
+            $assignedBarber = null;
+
+            if ($startsAt->lte($now)) {
+                $reason = 'Waktu ini sudah lewat. Silakan pilih waktu yang akan datang.';
+            } elseif ($endsAt->gt($closeAt)) {
+                $reason = "Layanan berdurasi {$duration} menit dan tidak akan selesai sebelum toko tutup pukul {$closing}.";
+            } elseif ($barbers->isEmpty()) {
+                $reason = $barberSlug ? 'Capster ini sedang tidak tersedia.' : 'Belum ada capster aktif untuk menerima booking.';
+            } else {
+                $onShift = [];
+                $conflicts = [];
+
+                foreach ($barbers as $barber) {
+                    $shiftStart = $this->timeOnDate($startsAt, $barber->work_start_time ?: $opening);
+                    $shiftEnd = $this->timeOnDate($startsAt, $barber->work_end_time ?: $closing);
+                    if ($startsAt->lt($shiftStart) || $endsAt->gt($shiftEnd)) {
+                        continue;
+                    }
+
+                    $onShift[] = $barber;
+                    $barberConflicts = collect($busyByBarber[$barber->id] ?? [])
+                        ->filter(fn (array $busy) => $busy['starts_at']->lt($endsAt) && $busy['ends_at']->gt($startsAt));
+
+                    if ($barberConflicts->isEmpty()) {
+                        $assignedBarber = $barber;
+                        break;
+                    }
+
+                    foreach ($barberConflicts as $busy) {
+                        $conflicts[$barber->id.'-'.$busy['starts_at']->timestamp] = $busy;
+                    }
+                }
+
+                if (! $assignedBarber) {
+                    if ($onShift === []) {
+                        $reason = $barberSlug
+                            ? 'Capster ini tidak bertugas pada waktu tersebut atau layanan melewati jam kerjanya.'
+                            : 'Tidak ada capster yang bertugas sampai layanan selesai pada waktu ini.';
+                    } else {
+                        $details = collect($conflicts)->map(fn (array $busy) => $busy['barber'].' pukul '.$busy['starts_at']->format('H:i').'–'.$busy['ends_at']->format('H:i'))->implode('; ');
+                        $reason = $barberSlug
+                            ? 'Jadwal capster ini bertabrakan dengan layanan pada pukul '.collect($conflicts)->map(fn (array $busy) => $busy['starts_at']->format('H:i').'–'.$busy['ends_at']->format('H:i'))->unique()->implode(', ').'.'
+                            : 'Semua capster sedang melayani: '.$details.'.';
+                    }
+                }
+            }
+
+            $slots[] = [
+                'time' => $time,
+                'available' => $reason === null,
+                'reason' => $reason,
+                'barber' => $assignedBarber?->name,
+                'ends_at' => $reason === null ? $endsAt->format('H:i') : null,
+            ];
+        }
+
+        return $slots;
+    }
+
+    /**
      * @return array{barber: Barber, service: Service, starts_at: CarbonImmutable, ends_at: CarbonImmutable, duration_minutes: int}
      */
     public function resolve(

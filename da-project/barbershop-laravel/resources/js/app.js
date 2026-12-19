@@ -119,7 +119,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-book-artist]').forEach((button) => button.addEventListener('click', () => {
         setBookingMode('artist');
         const radio = document.querySelector(`input[name="artist_id"][value="${button.dataset.bookArtist}"]`);
-        if (radio) radio.checked = true;
+        if (radio) {
+            radio.checked = true;
+            radio.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         document.querySelector('form[action$="/bookings"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }));
     if (bookingType) setBookingMode(bookingType.value);
@@ -128,165 +131,219 @@ document.addEventListener('DOMContentLoaded', () => {
     const availabilityBox = document.querySelector('#booking-availability');
     const bookingTime = bookingForm?.querySelector('[name="appointment_time"]');
     const bookingTimeHelp = document.querySelector('#booking-time-help');
-    let availabilityTimer;
-    let availabilityRequest;
+    const timePicker = bookingForm?.querySelector('[data-time-picker]');
+    const timeTrigger = bookingForm?.querySelector('#booking-time-trigger');
+    const timeLabel = bookingForm?.querySelector('[data-time-label]');
+    const timePanel = bookingForm?.querySelector('#booking-time-panel');
+    const timeHours = bookingForm?.querySelector('[data-time-hours]');
+    const timeMinutes = bookingForm?.querySelector('[data-time-minutes]');
+    const submitBooking = bookingForm?.querySelector('[type="submit"]');
+    const timeTooltip = document.createElement('div');
+    timeTooltip.className = 'booking-time-tooltip';
+    timeTooltip.setAttribute('role', 'tooltip');
+    document.body.append(timeTooltip);
+    timeMinutes?.addEventListener('pointerover', (event) => {
+        const wrapper = event.target.closest('.booking-time-choice-wrap[data-tooltip]');
+        if (!wrapper) return;
+        timeTooltip.textContent = wrapper.dataset.tooltip;
+        timeTooltip.classList.add('is-visible');
+    });
+    timeMinutes?.addEventListener('pointermove', (event) => {
+        if (!timeTooltip.classList.contains('is-visible')) return;
+        const left = Math.min(event.clientX + 12, window.innerWidth - timeTooltip.offsetWidth - 8);
+        const top = Math.min(event.clientY + 12, window.innerHeight - timeTooltip.offsetHeight - 8);
+        timeTooltip.style.left = `${Math.max(8, left)}px`;
+        timeTooltip.style.top = `${Math.max(8, top)}px`;
+    });
+    timeMinutes?.addEventListener('pointerout', (event) => {
+        if (event.target.closest('.booking-time-choice-wrap[data-tooltip]')
+            && !event.target.closest('.booking-time-choice-wrap[data-tooltip]')?.contains(event.relatedTarget)) {
+            timeTooltip.classList.remove('is-visible');
+        }
+    });
+    let timeAvailabilityRequest;
+    let timeSlots = new Map();
+    let activeTimeHour = null;
+    let preferredBookingTime = bookingTime?.value || '';
 
-    const appendUnavailableSlotsTooltip = async (message, params, signal) => {
-        const isConflict = message.includes('Slot ini sudah digunakan') || message.includes('Semua capster sudah terisi');
-        if (!isConflict || !bookingForm.dataset.unavailableTimesUrl) return;
+    const closeTimePicker = () => {
+        timePanel?.classList.add('hidden');
+        timeTrigger?.setAttribute('aria-expanded', 'false');
+    };
 
-        const slotParams = new URLSearchParams({
-            booking_type: params.get('booking_type') || 'service',
-            appointment_date: params.get('appointment_date') || '',
+    const setBookingTime = (slot) => {
+        if (!slot?.available) return;
+        bookingTime.value = slot.time;
+        preferredBookingTime = slot.time;
+        timeLabel.textContent = slot.time;
+        submitBooking.disabled = false;
+        availabilityBox.className = 'mt-4 border border-sage bg-sage/15 px-3 py-3 text-xs text-green-800';
+        availabilityBox.textContent = `Slot tersedia sampai ${slot.ends_at}. Capster: ${slot.barber}.`;
+        availabilityBox.classList.remove('hidden');
+        closeTimePicker();
+    };
+
+    const renderMinuteOptions = (hour) => {
+        activeTimeHour = hour;
+        timeHours.querySelectorAll('[data-hour]').forEach((button) => {
+            button.classList.toggle('is-active', button.dataset.hour === hour);
         });
-        if (params.has('artist_id')) slotParams.set('artist_id', params.get('artist_id'));
+        timeMinutes.replaceChildren();
 
-        try {
-            const response = await fetch(`${bookingForm.dataset.unavailableTimesUrl}?${slotParams}`, {
-                headers: { Accept: 'application/json' },
-                signal,
-            });
-            if (!response.ok) return;
-            const result = await response.json();
-            const slots = Array.isArray(result.slots) ? result.slots : [];
+        for (let minute = 0; minute < 60; minute += 1) {
+            const time = `${hour}:${String(minute).padStart(2, '0')}`;
+            const slot = timeSlots.get(time) || {
+                time,
+                available: false,
+                reason: 'Waktu ini berada di luar jam operasional.',
+            };
             const wrapper = document.createElement('span');
-            wrapper.className = 'relative mt-2 inline-block';
-
-            const trigger = document.createElement('button');
-            trigger.type = 'button';
-            trigger.className = 'rounded border border-red-300 bg-white px-2 py-1 text-[10px] font-bold text-red-800 underline decoration-dotted underline-offset-2';
-            trigger.textContent = 'Lihat slot waktu terpakai ⓘ';
-            trigger.setAttribute('aria-expanded', 'false');
-
-            const tooltip = document.createElement('div');
-            tooltip.className = 'absolute left-0 top-full z-30 mt-2 max-h-64 min-w-64 max-w-[min(22rem,calc(100vw-3rem))] overflow-y-auto border border-ink bg-paper p-3 text-[10px] leading-5 text-ink shadow-[4px_4px_0_#9faa8d]';
-            tooltip.setAttribute('role', 'tooltip');
-            tooltip.hidden = true;
-
-            const tooltipTitle = document.createElement('p');
-            tooltipTitle.className = 'mb-2 font-bold';
-            tooltipTitle.textContent = `Jam terpakai pada ${params.get('appointment_date')}:`;
-            tooltip.append(tooltipTitle);
-
-            if (slots.length) {
-                const list = document.createElement('ul');
-                list.className = 'space-y-1';
-                slots.forEach((slot) => {
-                    const item = document.createElement('li');
-                    item.textContent = `${slot.barber}: ${slot.starts_at}–${slot.ends_at}`;
-                    list.append(item);
-                });
-                tooltip.append(list);
-            } else {
-                const empty = document.createElement('p');
-                empty.textContent = 'Tidak ada slot terpakai yang tercatat saat ini. Ketersediaan mungkin baru berubah; coba periksa ulang.';
-                tooltip.append(empty);
+            wrapper.className = 'booking-time-choice-wrap';
+            if (!slot.available) {
+                wrapper.dataset.tooltip = slot.reason;
+                wrapper.setAttribute('aria-label', `${time}: ${slot.reason}`);
             }
 
-            let pinnedOpen = false;
-            const setTooltipOpen = (open) => {
-                tooltip.hidden = !open;
-                trigger.setAttribute('aria-expanded', String(open));
-            };
-            wrapper.addEventListener('mouseenter', () => setTooltipOpen(true));
-            wrapper.addEventListener('mouseleave', () => {
-                if (!pinnedOpen) setTooltipOpen(false);
-            });
-            wrapper.addEventListener('focusin', () => setTooltipOpen(true));
-            trigger.addEventListener('click', () => {
-                pinnedOpen = !pinnedOpen;
-                setTooltipOpen(pinnedOpen);
-            });
-
-            wrapper.append(trigger, tooltip);
-            availabilityBox.append(wrapper);
-        } catch (error) {
-            if (error.name !== 'AbortError') return;
+            const button = document.createElement('button');
+            button.className = `booking-time-choice${bookingTime.value === time ? ' is-active' : ''}`;
+            button.type = 'button';
+            button.textContent = String(minute).padStart(2, '0');
+            button.disabled = !slot.available;
+            button.setAttribute('aria-label', slot.available ? time : `${time}, tidak tersedia`);
+            button.addEventListener('click', () => setBookingTime(slot));
+            wrapper.append(button);
+            timeMinutes.append(wrapper);
         }
     };
 
-    const updateBookingTimeLimit = () => {
-        if (!bookingForm || !bookingTime) return;
-        const duration = Number(bookingForm.dataset.serviceDuration || 45);
-        const opening = bookingForm.dataset.openTime || '07:00';
-        const latest = bookingForm.dataset.latestTime || '21:15';
-        bookingTime.min = opening;
-        bookingTime.max = latest;
-        if (bookingTimeHelp) bookingTimeHelp.textContent = `Estimasi layanan ${duration} menit. Pilih antara ${opening.replace(':', '.')}–${latest.replace(':', '.')}; slot berikutnya dapat dimulai tepat saat layanan sebelumnya selesai.`;
+    const renderTimeOptions = (slots, preferredTime = '') => {
+        timeSlots = new Map(slots.map((slot) => [slot.time, slot]));
+        const availableSlots = slots.filter((slot) => slot.available);
+
+        const selectedSlot = timeSlots.get(preferredTime);
+        if (selectedSlot?.available) {
+            bookingTime.value = selectedSlot.time;
+            timeLabel.textContent = selectedSlot.time;
+        } else {
+            bookingTime.value = '';
+            timeLabel.textContent = 'Pilih waktu yang tersedia';
+        }
+
+        const firstHour = slots[0]?.time.slice(0, 2);
+        const lastHour = slots.at(-1)?.time.slice(0, 2);
+        timeHours.replaceChildren();
+
+        if (firstHour && lastHour) {
+            for (let hour = Number(firstHour); hour <= Number(lastHour); hour += 1) {
+                const hourText = String(hour).padStart(2, '0');
+                const hourSlots = slots.filter((slot) => slot.time.startsWith(`${hourText}:`));
+                const hourAvailable = hourSlots.some((slot) => slot.available);
+                const hourButton = document.createElement('button');
+                hourButton.className = `booking-time-choice${activeTimeHour === hourText ? ' is-active' : ''}`;
+                hourButton.type = 'button';
+                hourButton.textContent = hourText;
+                hourButton.classList.toggle('is-unavailable', !hourAvailable);
+                hourButton.dataset.hour = hourText;
+                if (!hourAvailable) {
+                    hourButton.title = [...new Set(hourSlots.map((slot) => slot.reason).filter(Boolean))].join(' ');
+                }
+                hourButton.addEventListener('click', () => renderMinuteOptions(hourText));
+                timeHours.append(hourButton);
+            }
+        }
+
+        if (slots.length) {
+            const selectedHour = bookingTime.value ? bookingTime.value.slice(0, 2) : null;
+            const preferredHour = selectedHour || activeTimeHour;
+            activeTimeHour = preferredHour && slots.some((slot) => slot.time.startsWith(`${preferredHour}:`))
+                ? preferredHour
+                : firstHour;
+            renderMinuteOptions(activeTimeHour);
+            timeTrigger.disabled = false;
+            availabilityBox.classList.add('hidden');
+            submitBooking.disabled = !bookingTime.value;
+        } else {
+            timeMinutes.replaceChildren();
+            timeTrigger.disabled = true;
+            timeLabel.textContent = 'Tidak ada waktu yang tersedia';
+            availabilityBox.className = 'mt-4 border border-orange/40 bg-orange/10 px-3 py-3 text-xs text-orange';
+            availabilityBox.textContent = 'Tidak ada pilihan waktu pada tanggal dan pilihan capster ini.';
+            availabilityBox.classList.remove('hidden');
+            submitBooking.disabled = true;
+        }
     };
 
-    const checkBookingAvailability = () => {
-        if (!bookingForm || !availabilityBox) return;
+    const loadBookingTimeOptions = async () => {
+        if (!bookingForm || !bookingTime || !availabilityBox) return;
+        timeAvailabilityRequest?.abort();
+        bookingTime.value = '';
+        timeLabel.textContent = 'Memeriksa waktu…';
+        timeTrigger.disabled = true;
+        submitBooking.disabled = true;
+        closeTimePicker();
+
         const service = bookingForm.querySelector('[name="service_id"]')?.value;
         const date = bookingForm.querySelector('[name="appointment_date"]')?.value;
-        const time = bookingForm.querySelector('[name="appointment_time"]')?.value;
         const mode = bookingForm.querySelector('[name="booking_type"]')?.value;
         const artist = bookingForm.querySelector('[name="artist_id"]:checked')?.value;
-        const submit = bookingForm.querySelector('[type="submit"]');
-
-        if (!service || !date || !time || (mode === 'artist' && !artist)) {
-            availabilityBox.classList.add('hidden');
+        if (!service || !date || (mode === 'artist' && !artist)) {
+            timeLabel.textContent = 'Pilih tanggal dan layanan terlebih dahulu';
             return;
         }
 
-        clearTimeout(availabilityTimer);
-        availabilityTimer = setTimeout(async () => {
-            availabilityRequest?.abort();
-            availabilityRequest = new AbortController();
-            availabilityBox.className = 'mt-4 border border-ink/20 bg-cream px-3 py-3 text-xs text-muted';
-            availabilityBox.textContent = 'Memeriksa ketersediaan slot…';
-            submit.disabled = false;
+        timeAvailabilityRequest = new AbortController();
+        availabilityBox.className = 'mt-4 border border-ink/20 bg-cream px-3 py-3 text-xs text-muted';
+        availabilityBox.textContent = 'Memeriksa jadwal layanan, capster, dan booking…';
+        availabilityBox.classList.remove('hidden');
 
-            const params = new URLSearchParams({
-                booking_type: mode,
-                service_id: service,
-                appointment_date: date,
-                appointment_time: time,
+        const params = new URLSearchParams({
+            booking_type: mode,
+            service_id: service,
+            appointment_date: date,
+        });
+        if (mode === 'artist') params.set('artist_id', artist);
+
+        try {
+            const response = await fetch(`${bookingForm.dataset.minuteAvailabilityUrl}?${params}`, {
+                headers: { Accept: 'application/json' },
+                signal: timeAvailabilityRequest.signal,
             });
-            if (mode === 'artist') params.set('artist_id', artist);
-
-            try {
-                const response = await fetch(`${bookingForm.dataset.availabilityUrl}?${params}`, {
-                    headers: { Accept: 'application/json' },
-                    signal: availabilityRequest.signal,
-                });
-                const result = await response.json();
-
-                if (!response.ok) {
-                    const message = Object.values(result.errors || {}).flat()[0] || result.message || 'Slot tidak tersedia.';
-                    availabilityBox.className = 'mt-4 border border-red-300 bg-red-50 px-3 py-3 text-xs text-red-800';
-                    availabilityBox.replaceChildren();
-                    const messageText = document.createElement('p');
-                    messageText.textContent = message;
-                    availabilityBox.append(messageText);
-                    submit.disabled = true;
-                    await appendUnavailableSlotsTooltip(message, params, availabilityRequest.signal);
-                    return;
-                }
-
-                availabilityBox.className = 'mt-4 border border-sage bg-sage/15 px-3 py-3 text-xs text-green-800';
-                availabilityBox.textContent = `${result.message} Capster: ${result.barber}.`;
-                submit.disabled = false;
-            } catch (error) {
-                if (error.name !== 'AbortError') {
-                    availabilityBox.className = 'mt-4 border border-orange/40 bg-orange/10 px-3 py-3 text-xs text-orange';
-                    availabilityBox.textContent = 'Pemeriksaan cepat tidak tersedia. Jadwal tetap akan diperiksa saat dikirim.';
-                    submit.disabled = false;
-                }
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(Object.values(result.errors || {}).flat()[0] || result.message || 'Ketersediaan waktu gagal dimuat.');
             }
-        }, 350);
+
+            renderTimeOptions(Array.isArray(result.slots) ? result.slots : [], preferredBookingTime);
+            preferredBookingTime = bookingTime.value;
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            timeLabel.textContent = 'Waktu tidak dapat dimuat';
+            timeTrigger.disabled = true;
+            submitBooking.disabled = true;
+            availabilityBox.className = 'mt-4 border border-red-300 bg-red-50 px-3 py-3 text-xs text-red-800';
+            availabilityBox.textContent = `${error.message} Coba ubah pilihan atau muat ulang halaman.`;
+        }
     };
 
-    bookingForm?.querySelectorAll('[name="service_id"], [name="appointment_date"], [name="appointment_time"], [name="artist_id"]').forEach((input) => {
-        if (input.name === 'service_id') input.addEventListener('change', updateBookingTimeLimit);
-        input.addEventListener('change', checkBookingAvailability);
-        input.addEventListener('input', checkBookingAvailability);
+    timeTrigger?.addEventListener('click', () => {
+        const open = timePanel.classList.contains('hidden');
+        timePanel.classList.toggle('hidden', !open);
+        timeTrigger.setAttribute('aria-expanded', String(open));
     });
-    bookingTabs.forEach((tab) => tab.addEventListener('click', checkBookingAvailability));
-    if (bookingForm) {
-        updateBookingTimeLimit();
-        checkBookingAvailability();
+    document.addEventListener('click', (event) => {
+        if (timePicker && !timePicker.contains(event.target)) closeTimePicker();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeTimePicker();
+    });
+    bookingForm?.querySelectorAll('[name="service_id"], [name="appointment_date"], [name="artist_id"]').forEach((input) => {
+        input.addEventListener('change', loadBookingTimeOptions);
+    });
+    bookingTabs.forEach((tab) => tab.addEventListener('click', loadBookingTimeOptions));
+    if (bookingTimeHelp) {
+        bookingTimeHelp.textContent = `Estimasi layanan ${bookingForm.dataset.serviceDuration || 45} menit. Waktu abu-abu tidak dapat dipilih; arahkan kursor untuk mengetahui alasannya.`;
     }
+    if (bookingForm) loadBookingTimeOptions();
 
     const filterButtons = document.querySelectorAll('[data-filter]');
     const productCards = document.querySelectorAll('.product-card');

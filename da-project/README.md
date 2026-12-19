@@ -1,8 +1,14 @@
 # HOMCUTS — jalankan versi Nginx di laptop dahulu
 
-Paket ini dibuat dari `da-project.rar` yang Anda kirim terakhir. Kodenya sudah diubah agar Laravel berjalan dalam **mode production dengan Nginx + PHP-FPM 8.4 + MySQL 8.4**, dan dapat dibuka di **http://localhost:8000** pada laptop.
+Paket ini dibuat dari `da-project.rar` yang Anda kirim terakhir. Laravel dikemas dengan Nginx + PHP-FPM 8.4 + MySQL 8.4, tetapi **mode aplikasi untuk laptop adalah `local`** dan dapat dibuka di **http://localhost:8000**.
 
 Kerjakan langkah 1–8 berurutan. Semua perintah di bawah dijalankan manual di **Command Prompt (CMD) Windows**. Tidak ada skrip pemasangan yang harus dijalankan. Panduan ini untuk laptop; untuk domain publik, VPS, dan HTTPS lanjutkan ke [Modul publish VPS](PANDUAN_DEPLOY_VPS.md).
+
+## Bedakan mode lokal dan production VPS
+
+- **Laptop:** jalankan `docker compose` dari folder proyek. `compose.yaml` menetapkan `APP_ENV=local`, `APP_URL=http://localhost:8000`, dan `SESSION_SECURE_COOKIE=false`. Karena laptop memakai HTTP, pemeriksaan konfigurasi production VPS tidak dijalankan. `DOMAIN`, `ACME_EMAIL`, dan `TRUST_PROXIES` production tidak diperlukan.
+- **VPS:** jalankan Compose dengan kedua file: `compose.yaml` dan `compose.vps.yaml`. Overlay VPS menetapkan `APP_ENV=production` untuk `web` dan `scheduler`. Buat `.env` VPS terpisah dari `.env.vps.example`, gunakan `APP_URL=https://domain-anda.id`, `SESSION_SECURE_COOKIE=true`, `TRUST_PROXIES=true`, domain publik, email ACME yang valid, dan password database user/root yang berbeda.
+- Jangan salin `.env` laptop ke VPS. Jangan menghapus pemeriksaan production untuk membuat VPS berjalan; lengkapi konfigurasi production sesuai [panduan deploy](PANDUAN_DEPLOY_VPS.md).
 
 ## 1. Ekstrak proyek dan buka Docker Desktop
 
@@ -57,13 +63,13 @@ Pengaturan SMTP contoh memakai Gmail port 465 dan `smtps`. Jika SMTP sebelumnya 
 Biarkan `APP_KEY` kosong dahulu; diisi pada langkah 4. Untuk percobaan pertama biarkan nilai database seperti contoh. Pertahankan:
 
 ```dotenv
-APP_ENV=production
+APP_ENV=local
 APP_DEBUG=false
 APP_URL=http://localhost:8000
 SESSION_SECURE_COOKIE=false
 ```
 
-`SESSION_SECURE_COOKIE=false` diperlukan karena laptop menggunakan HTTP. Simpan Notepad dengan Ctrl+S, lalu tutup. Jangan menyimpan sebagai `.env.txt`.
+`compose.yaml` laptop juga menetapkan `APP_ENV=local`, sehingga tetap berada di mode lokal meskipun nilai `.env` tidak sengaja berbeda. `SESSION_SECURE_COOKIE=false` diperlukan karena laptop menggunakan HTTP. Simpan Notepad dengan Ctrl+S, lalu tutup. Jangan menyimpan sebagai `.env.txt`.
 
 ## 3. Build aplikasi
 
